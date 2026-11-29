@@ -1,0 +1,13 @@
+{
+  "version": "0.1.0",
+  "name": "RPG HUD",
+  "identifier": "lumiverse_rpg_hud",
+  "author": "Realunownuser",
+  "github": "https://github.com/Realunownuser/bug-free-potato",
+  "homepage": "https://github.com/Realunownuser/bug-free-potato",
+  "description": "Track RPG state from chat messages in a Lumiverse HUD.",
+  "permissions": ["chats", "chat_mutation", "interceptor", "world_books", "ui_panels", "generation"],
+  "entry_backend": "src/backend.js",
+  "entry_frontend": "src/frontend.js",
+  "minimum_lumiverse_version": "0.1.0"
+}
