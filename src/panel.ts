@@ -1,0 +1,258 @@
+// Panel chrome for the floating RPG HUD: styles for the Classic, System and
+// Gray Fog skins plus the HTML builders for the top of the panel (header,
+// info box, bars, stats), the tab strip, and the list renderers that mirror
+// the original SillyTavern extension.
+
+export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+
+export const TABS = [
+  ['party', 'Party'], ['bonds', 'Bonds'], ['timers', 'Timers'], ['inventory', 'Items'], ['skills', 'Skills'],
+  ['passives', 'Passive'], ['mastery', 'Mastery'], ['quests', 'Quest'], ['env', 'Environment'], ['log', 'Log'], ['lore', 'Lore'], ['notes', 'Notes'],
+];
+
+export const SKINS = [['classic', 'Classic panel'], ['system', 'System window'], ['fog', 'Gray Fog']];
+export const normalizeSkin = (value) => (['classic', 'system', 'fog'].includes(value) ? value : 'classic');
+
+export const PANEL_CSS = `
+.rpg-hud { --hud-accent:#C0A040; --hud-bg:rgba(10,10,15,.95); --hud-border:#C0A040; --hud-text:#E0E0E0; --hud-muted:#aaa; --hud-line:#333; --hud-hp:#d32f2f; --hud-mp:#1976d2; --hud-btn:#333; --hud-btn-border:#777;
+  position:relative; box-sizing:border-box; width:100%; color:var(--hud-text); background:var(--hud-bg); border:2px solid var(--hud-border); padding:10px 10px 46px; font:.9em/1.4 'Courier New',Courier,monospace; box-shadow:0 0 10px #000; overflow:hidden; text-align:left; }
+.rpg-hud * { box-sizing:border-box; }
+.rpg-hud button { font:inherit; color:inherit; background:var(--hud-btn); border:1px solid var(--hud-btn-border); border-radius:3px; padding:3px 8px; cursor:pointer; }
+.rpg-hud button:disabled { opacity:.45; cursor:default; }
+.rpg-hud input:not([type=checkbox]), .rpg-hud textarea, .rpg-hud select { font:inherit; color:inherit; background:#111; border:1px solid #555; border-radius:3px; padding:5px; width:100%; }
+.rpg-hud input[type=checkbox] { width:auto; }
+.rpg-hud h2, .rpg-hud h3 { margin:0 0 6px; color:var(--hud-accent); font-size:1em; }
+.rpg-hud h2 { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.rpg-hud .muted, .rpg-hud small { color:var(--hud-muted); opacity:.85; }
+.rpg-hud p { margin:4px 0; }
+.rpg-hud label { display:flex; align-items:center; gap:7px; }
+.rpg-hud ul { margin:4px 0 0; padding-left:18px; }
+
+.hud-head { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px; padding-bottom:5px; border-bottom:1px solid var(--hud-line); min-height:26px; cursor:grab; }
+.hud-head .who { display:flex; align-items:center; gap:6px; min-width:0; }
+.hud-head select { width:auto; max-width:170px; background:transparent; border:none; color:var(--hud-accent); font-weight:bold; font-size:1em; cursor:pointer; padding:0; }
+.hud-head select option { background:#15151a; color:#ddd; }
+.hud-head .ctl { display:flex; align-items:center; gap:6px; }
+.hud-dot { display:inline-block; width:11px; height:11px; border-radius:50%; box-shadow:0 0 0 2px rgba(0,0,0,.65); cursor:pointer; }
+#hud-min { width:36px; height:20px; padding:0; line-height:18px; font-weight:bold; }
+.hud-info { background:rgba(255,255,255,.05); padding:5px; border-radius:4px; margin-bottom:5px; font-size:.85em; text-align:center; }
+.hud-info .loc { color:#fff; font-weight:bold; }
+.hud-info .when { color:#aaa; font-size:.92em; }
+.hud-info .combat { color:#ff5252; font-weight:bold; margin-top:3px; }
+.hud-status { font-size:.8em; text-align:right; margin-bottom:2px; }
+.hud-status .bad { color:#ff5252; font-weight:bold; } .hud-status .ok { color:#69f0ae; }
+.hud-line { display:flex; justify-content:space-between; font-size:.8em; align-items:center; }
+.hud-bar { width:100%; background:#333; height:8px; margin-bottom:4px; border-radius:4px; overflow:hidden; }
+.hud-bar i { display:block; height:100%; transition:width .5s; }
+.hud-bar.thin { height:4px; border-radius:2px; margin:2px 0 6px; }
+.hud-stats { background:rgba(255,255,255,.05); padding:5px; border-radius:4px; margin:6px 0 8px; }
+.hud-stats .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:2px; text-align:center; margin-bottom:5px; }
+.hud-stats .row2 { display:grid; grid-template-columns:1fr 1fr; gap:2px; text-align:center; }
+.hud-stats .k { font-size:.7em; color:#aaa; }
+.hud-stats details summary { list-style:none; cursor:pointer; font-weight:bold; outline:none; }
+.hud-stats details .math { font-size:.72em; opacity:.8; }
+.hud-adjust { margin:0 0 8px; font-size:.8em; }
+.hud-adjust summary { cursor:pointer; color:var(--hud-muted); }
+
+.hud-tabs { display:flex; overflow-x:auto; white-space:nowrap; gap:2px; border-bottom:1px solid #555; margin-bottom:5px; padding-bottom:2px; scrollbar-width:thin; }
+.hud-tab { flex:0 0 auto; min-width:56px; text-align:center; cursor:pointer; padding:5px 8px; font-size:.8em; border-radius:3px; user-select:none; background:transparent; color:#ddd; }
+.hud-tab.on { background:var(--hud-accent); color:#000; font-weight:bold; }
+.hud-body { overflow-y:auto; font-size:.8em; padding:5px; background:rgba(0,0,0,.35); border:1px solid #2a2a2a; }
+.hud-body .li { padding:4px 0; border-bottom:1px solid #333; }
+.hud-body .li .sub { font-size:.75em; margin-left:8px; opacity:.85; line-height:1.2; }
+.hud-body .empty { opacity:.5; font-style:italic; }
+.hud-unit { margin-bottom:8px; }
+.hud-unit .top { display:flex; justify-content:space-between; color:#aaa; font-size:.85em; gap:8px; }
+.hud-sec { font-weight:bold; margin:2px 0 4px; color:var(--hud-accent); }
+.hud-sec.foe { color:#ff5252; } .hud-sec.npc { color:#00e5ff; }
+.rpg-jump { cursor:pointer; text-decoration:underline; text-decoration-color:#555; }
+.hud-foes { border-top:1px solid #b71c1c; margin-top:6px; padding-top:5px; font-size:.75em; }
+.hud-foot { position:absolute; left:10px; bottom:8px; display:flex; gap:6px; }
+.hud-foot button { width:34px; height:26px; padding:0; display:flex; align-items:center; justify-content:center; }
+.hud-coin { position:absolute; right:10px; bottom:10px; font-size:.8em; color:#FFD700; }
+.hud-resize { position:absolute; right:0; bottom:0; width:16px; height:16px; cursor:nwse-resize; z-index:5; touch-action:none; display:flex; align-items:flex-end; justify-content:flex-end; opacity:.6; }
+.hud-notices > section { margin:4px 0; }
+.hud-notice { font-size:.78em; margin:3px 0; padding:4px 6px; border-left:3px solid var(--hud-accent); background:rgba(255,255,255,.05); }
+.hud-embed main { background:transparent !important; padding:2px !important; font:inherit !important; color:inherit !important; }
+.hud-embed main h2, .hud-embed main h3 { font-size:1em; }
+
+.rpg-hud section { border:1px solid rgba(192,160,64,.35); border-radius:4px; padding:8px; margin:8px 0; }
+.rpg-hud .grid, .rpg-hud .rpg-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; align-items:end; }
+.rpg-hud .bar { height:7px; background:#343434; border-radius:6px; overflow:hidden; margin-top:4px; }
+.rpg-hud .bar i { display:block; height:100%; background:var(--hud-hp); }
+.rpg-hud .rpg-field { display:flex; flex-direction:column; align-items:stretch; gap:4px; margin:7px 0; }
+.rpg-hud .rpg-actions, .rpg-hud .status-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; }
+.rpg-hud .rpg-pill { display:inline-block; border:1px solid #777; border-radius:12px; padding:1px 7px; margin:2px; font-size:.9em; }
+.rpg-hud .timer-row, .rpg-hud .bond-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:center; padding:8px 0; border-bottom:1px solid #444; }
+.rpg-hud .timer-row:last-child, .rpg-hud .bond-row:last-child { border-bottom:0; }
+.rpg-hud .timer-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
+.rpg-hud .timer-meta { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+.rpg-hud .timer-track { grid-column:1/-1; height:5px; background:#343434; border-radius:5px; overflow:hidden; }
+.rpg-hud .timer-track i { display:block; height:100%; background:var(--hud-accent); }
+.rpg-hud .bond-main { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 8px; align-items:center; }
+.rpg-hud .bond-main .timer-track { grid-column:1/-1; width:100%; }
+.rpg-hud .status-add { display:flex; gap:6px; align-items:center; flex:1 1 200px; }
+.rpg-hud .status-add input { min-width:0; }
+.rpg-hud .meter-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:center; padding:4px 0; }
+.rpg-hud .meter-row .bar { grid-column:1/-1; }
+.rpg-hud.compact { font-size:.82em; }
+.rpg-hud.compact section { padding:6px; margin:5px 0; }
+
+/* ---------- System window ---------- */
+.rpg-hud[data-skin=system] { --hud-accent:#8fd0ff; --hud-border:#8fd0ff; --hud-text:#e4f3ff; --hud-muted:#8fb6d8; --hud-line:rgba(143,208,255,.25); --hud-btn:rgba(10,26,48,.9); --hud-btn-border:rgba(143,208,255,.55); --hud-mp:#2f9bff; --sg:rgba(90,180,255,.55);
+  --hud-bg:repeating-linear-gradient(115deg, rgba(140,200,255,.045) 0 1px, transparent 1px 13px), radial-gradient(120% 60% at 20% 0%, rgba(50,120,210,.22), transparent 60%), rgba(4,9,18,.94);
+  border-width:1px; font-family:'Exo 2','Rajdhani','Segoe UI',system-ui,sans-serif; box-shadow:0 0 0 1px rgba(0,0,0,.55), 0 0 16px var(--sg), inset 0 0 0 3px rgba(4,9,18,.85), inset 0 0 0 4px rgba(143,208,255,.28), inset 0 0 26px rgba(60,140,230,.14); }
+.rpg-hud[data-skin=system] .hud-tab { text-transform:uppercase; letter-spacing:.1em; font-size:.74em; border:1px solid transparent; color:#8fb6d8; }
+.rpg-hud[data-skin=system] .hud-tab.on { background:rgba(90,170,255,.16); color:#fff; border-color:var(--hud-accent); text-shadow:0 0 6px var(--sg); box-shadow:inset 0 0 6px var(--sg); font-weight:normal; }
+.rpg-hud[data-skin=system] .hud-body { background:rgba(4,12,24,.55); border-color:rgba(143,208,255,.22); }
+.rpg-hud[data-skin=system] .hud-head { cursor:grab; }
+.rpg-hud[data-skin=system] .hud-tabs { border-color:rgba(143,208,255,.35); }
+.rpg-hud[data-skin=system] section { border-color:rgba(143,208,255,.3); border-left:2px solid var(--hud-accent); }
+.rpg-hud[data-skin=system] .hud-info, .rpg-hud[data-skin=system] .hud-stats { background:rgba(90,170,255,.06); border:1px solid rgba(143,208,255,.22); border-radius:0; }
+.rpg-hud[data-skin=system] .hud-bar { border-radius:999px; height:10px; background:rgba(10,26,48,.9); border:1px solid rgba(143,208,255,.35); }
+.rpg-hud[data-skin=system] .hud-bar i { background:linear-gradient(90deg,#b71c1c,#ff6b6b); box-shadow:0 0 6px rgba(255,80,80,.5); }
+.rpg-hud[data-skin=system] .hud-bar.mp i { background:linear-gradient(90deg,#1565c0,#4fc3f7); box-shadow:0 0 6px var(--sg); }
+.rpg-hud[data-skin=system] .sys-plate, .rpg-hud[data-skin=fog] .sys-plate { border:1px solid var(--hud-accent); padding:3px 18px 2px; font-size:1.15em; font-weight:600; letter-spacing:.22em; color:var(--hud-text); text-shadow:0 0 8px var(--sg); background:rgba(90,90,110,.12); box-shadow:0 0 10px var(--sg), inset 0 0 10px rgba(90,170,255,.1); }
+.rpg-hud[data-skin=system] .sys-kind, .rpg-hud[data-skin=fog] .sys-kind { font-size:.62em; letter-spacing:.16em; color:var(--hud-accent); text-shadow:0 0 6px var(--sg); min-width:56px; }
+.rpg-hud[data-skin=system] .sys-hero, .rpg-hud[data-skin=fog] .sys-hero { text-align:center; margin:6px 0 8px; }
+.rpg-hud[data-skin=system] .sys-big, .rpg-hud[data-skin=fog] .sys-big { font-size:1.7em; font-weight:700; line-height:1.1; color:var(--hud-text); text-shadow:0 0 10px var(--sg); }
+.rpg-hud[data-skin=system] .sys-big select, .rpg-hud[data-skin=fog] .sys-big select { font-size:1em; font-weight:700; color:inherit; text-align:center; max-width:100%; text-shadow:inherit; }
+.rpg-hud[data-skin=system] .sys-rule, .rpg-hud[data-skin=fog] .sys-rule { height:1px; margin:6px 8%; background:linear-gradient(90deg,transparent,var(--hud-accent),transparent); opacity:.6; }
+.rpg-hud[data-skin=system] .sys-info, .rpg-hud[data-skin=fog] .sys-info { display:grid; grid-template-columns:auto minmax(0,1fr); gap:1px 8px; font-size:.8em; text-align:left; align-items:baseline; }
+.rpg-hud[data-skin=system] .sys-info .k, .rpg-hud[data-skin=fog] .sys-info .k { color:var(--hud-muted); letter-spacing:.08em; font-size:.82em; white-space:nowrap; }
+.rpg-hud[data-skin=system] .sys-info .v, .rpg-hud[data-skin=fog] .sys-info .v { color:var(--hud-text); font-weight:600; overflow-wrap:anywhere; }
+.rpg-hud[data-skin=system] .sys-info .v.bad, .rpg-hud[data-skin=fog] .sys-info .v.bad { color:#ff9a9a; } .rpg-hud[data-skin=system] .sys-info .v.ok, .rpg-hud[data-skin=fog] .sys-info .v.ok { color:#a6ecd0; }
+.rpg-hud[data-skin=fog] .sys-plate { border-radius:2px 10px 2px 10px; }
+.rpg-hud[data-skin=system] .hud-stats .row3, .rpg-hud[data-skin=system] .hud-stats .row2 { text-align:left; }
+.rpg-hud[data-skin=system] .hud-stats .k { letter-spacing:.08em; color:#8fb6d8; }
+
+/* ---------- Gray Fog ---------- */
+.rpg-hud[data-skin=fog] { --hud-accent:#cfd2dc; --hud-border:rgba(205,208,218,.5); --hud-text:#e7e6ec; --hud-muted:#a4a2b0; --hud-line:rgba(205,208,218,.2); --hud-btn:#25242b; --hud-btn-border:#777580; --hud-mp:#8a7fc0; --sg:rgba(200,205,225,.28);
+  --hud-bg:radial-gradient(55% 30% at 50% 10%, rgba(214,218,232,.17), transparent 72%), radial-gradient(75% 35% at 12% 88%, rgba(150,150,166,.13), transparent 70%), radial-gradient(60% 40% at 92% 58%, rgba(112,92,152,.14), transparent 70%), linear-gradient(180deg,#2c2e35 0%,#1f2026 42%,#141418 100%);
+  border-width:1px; border-radius:3px 14px 3px 14px; font-family:Georgia,'Times New Roman',serif; box-shadow:0 0 0 1px rgba(0,0,0,.6), 0 4px 22px rgba(0,0,0,.55), 0 0 12px var(--sg), inset 0 0 0 4px rgba(20,20,25,.85), inset 0 0 0 5px rgba(205,208,218,.3), inset 0 0 40px rgba(0,0,0,.35); }
+.rpg-hud[data-skin=fog] .hud-tab { text-transform:uppercase; letter-spacing:.08em; font-size:.72em; font-weight:400; color:#a4a2b0; }
+.rpg-hud[data-skin=fog] .hud-tab.on { background:rgba(205,208,218,.16); color:#f6f5f8; border-bottom:1px solid var(--hud-accent); font-weight:400; }
+.rpg-hud[data-skin=fog] .hud-body { background:rgba(18,18,23,.55); border-color:rgba(205,208,218,.2); }
+.rpg-hud[data-skin=fog] .hud-info, .rpg-hud[data-skin=fog] .hud-stats { background:rgba(34,34,42,.6); border:1px solid rgba(205,208,218,.2); border-radius:2px 8px 2px 8px; }
+.rpg-hud[data-skin=fog] .hud-bar { background:#36343b; border-radius:2px; }
+.rpg-hud[data-skin=fog] .hud-bar i { background:linear-gradient(90deg,#8b3a42,#d0767c); }
+.rpg-hud[data-skin=fog] .hud-bar.mp i { background:linear-gradient(90deg,#5d5890,#a79fd6); }
+.rpg-hud[data-skin=fog] section { border-color:rgba(205,208,218,.2); border-radius:2px 10px 2px 10px; }
+.rpg-hud[data-skin=fog] button { border-radius:2px 8px 2px 8px; }
+.rpg-hud[data-skin=fog] h2, .rpg-hud[data-skin=fog] h3 { font-weight:400; letter-spacing:.06em; text-transform:uppercase; }
+.rpg-hud[data-skin=fog] .hud-foes { border-color:rgba(208,118,124,.5); }
+
+/* ---------- minimized orb ---------- */
+.hud-orb { width:44px; height:44px; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.82); border:2px solid #C0A040; border-radius:50%; box-shadow:0 0 10px #000; cursor:pointer; user-select:none; }
+.hud-orb[data-skin=system] { border:1px solid #8fd0ff; border-radius:4px; background:rgba(5,12,24,.92); box-shadow:0 0 10px rgba(90,180,255,.55), inset 0 0 8px rgba(90,180,255,.25); }
+.hud-orb[data-skin=fog] { border:1px solid #c9ccd6; background:radial-gradient(circle at 35% 28%,#4a4c56,#1b1b21 70%); box-shadow:0 0 12px rgba(200,205,225,.35); }
+.hud-orb .hud-dot { width:14px; height:14px; }
+`;
+
+export function pct(curr, max) {
+  const c = Number.parseFloat(curr), m = Number.parseFloat(max);
+  if (String(curr).includes('∞') || String(max).includes('∞')) return 100;
+  return Number.isFinite(c) && Number.isFinite(m) && m > 0 ? Math.max(0, Math.min(100, c / m * 100)) : 0;
+}
+
+/** "210 (160+50+0)" -> a collapsible value with its math, as in the original. */
+export function statBox(label, raw) {
+  const text = raw === undefined || raw === null || raw === '' ? '—' : String(raw);
+  const parts = text.match(/^(.+?)\s*\((.*)\)$/);
+  const inner = parts
+    ? `<details><summary>${esc(parts[1])} <span style="font-size:.7em;opacity:.7">▼</span></summary><div class="math">(${esc(parts[2])})</div></details>`
+    : esc(text);
+  return `<div><div class="k">${esc(label)}</div>${inner}</div>`;
+}
+
+export function statsGrid(stats = {}) {
+  return `<div class="hud-stats"><div class="row3">${statBox('ATK', stats.atk)}${statBox('MATK', stats.matk)}${statBox('DEF', stats.def)}</div><div class="row2">${statBox('SATK', stats.satk)}${statBox('SDEF', stats.sdef)}</div></div>`;
+}
+
+function bar(label, curr, max, cls = '', color = '') {
+  const p = pct(curr, max);
+  return `<div class="hud-line"><span>${esc(label)}</span><span>${esc(curr)} / ${esc(max)}</span></div><div class="hud-bar ${cls}"><i style="width:${p}%;${color ? `background:${color};` : ''}"></i></div>`;
+}
+
+export function barsHtml(vm) {
+  const hpColor = vm.vehicleColor || '';
+  let html = bar(vm.hpLabel, vm.hp.curr, vm.hp.max, 'hp', hpColor);
+  html += bar(vm.energy.label, vm.energy.curr, vm.energy.max, 'mp');
+  if (vm.bond !== null && vm.bond !== undefined) {
+    const value = Math.min(101, Number(vm.bond) || 0);
+    html += `<div class="hud-line"><span style="color:${value < 0 ? '#ff5252' : '#f06292'}">❤ Bond</span><span>${value >= 101 ? '∞' : esc(value)}/100</span></div><div class="hud-bar thin"><i style="width:${value >= 101 ? 100 : Math.min(100, Math.abs(value))}%;background:${value < 0 ? '#ff5252' : '#f06292'}"></i></div>`;
+  }
+  for (const meter of vm.meters || []) {
+    html += `<div class="hud-line"><span>${esc(meter.name)}</span><span>${esc(meter.curr)} / ${esc(meter.max)}</span></div><div class="hud-bar thin"><i style="width:${pct(meter.curr, meter.max)}%;background:#7e57c2"></i></div>`;
+  }
+  return html;
+}
+
+function infoBox(vm) {
+  const t = vm.time || {};
+  const date = `${vm.weekday ? `${esc(vm.weekday)}, ` : ''}${esc(t.month ?? '???')} ${esc(t.day ?? '')}${t.year ? `, ${esc(t.year)}` : ''}`;
+  return `<div class="hud-info"><div class="loc">📍 ${esc(vm.location || 'Unknown')}</div><div class="when">📅 ${date} &nbsp;|&nbsp; ⏰ ${esc(t.clock || '??:??')} &nbsp;|&nbsp; ${esc(vm.weatherEmoji)} ${esc(t.weather || 'Unknown')}</div>${vm.combat?.active ? `<div class="combat">⚔️ Round ${esc(vm.combat.round ?? 1)}</div>` : ''}</div>`;
+}
+
+function statusLine(vm) {
+  return `<div class="hud-status">${vm.status.length ? `<span class="bad">${vm.status.map(esc).join(', ')}</span>` : '<span class="ok">Healthy</span>'}</div>`;
+}
+
+const indicator = (vm) => `<span id="hud-indicator" title="${esc(vm.indicatorTitle || '')}" class="hud-dot" style="background:${vm.indicatorColor}"></span>`;
+
+export function topHtml(vm) {
+  if (vm.skin === 'system' || vm.skin === 'fog') {
+    const kind = vm.isVehicle ? 'VEHICLE' : ({ player: 'PLAYER', party: 'PARTY', npc: 'NPC', enemy: 'ENEMY' }[vm.type] || '');
+    const rows = [['LOCATION', esc(vm.location || 'Unknown'), '']];
+    const t = vm.time || {};
+    rows.push(['TIME', `${vm.weekday ? `${esc(vm.weekday)}, ` : ''}${esc(t.month ?? '???')} ${esc(t.day ?? '')}${t.year ? `, ${esc(t.year)}` : ''} · ${esc(t.clock || '??:??')}`, '']);
+    if (t.weather && !/^unknown$/i.test(String(t.weather))) rows.push(['WEATHER', esc(t.weather), '']);
+    if (vm.combat?.active) rows.push(['COMBAT', `Round ${esc(vm.combat.round ?? 1)}`, 'bad']);
+    rows.push(['CONDITION', vm.status.length ? vm.status.map(esc).join(', ') : 'Healthy', vm.status.length ? 'bad' : 'ok']);
+    return `<div class="hud-head" data-drag><span class="sys-kind">${kind}</span><div class="sys-plate">STATUS</div><div class="ctl">${indicator(vm)}<button type="button" id="hud-min" title="Minimize">_</button></div></div>
+      <div class="sys-hero"><div class="sys-big"><select id="hud-char" title="Switch character">${vm.charOptions}</select></div><div class="sys-rule"></div><div class="sys-info">${rows.map(([k, v, c]) => `<span class="k">${k}:</span><span class="v ${c}">${v}</span>`).join('')}</div></div>
+      ${barsHtml(vm)}${statsGrid(vm.stats)}`;
+  }
+  return `<div class="hud-head" data-drag><div class="who"><span style="font-size:1.2em">${vm.icon}</span><select id="hud-char" title="Switch character" style="color:${vm.headerColor}">${vm.charOptions}</select></div><div class="ctl">${indicator(vm)}<button type="button" id="hud-min" title="Minimize">_</button></div></div>
+    ${infoBox(vm)}${statusLine(vm)}${barsHtml(vm)}${statsGrid(vm.stats)}`;
+}
+
+export function tabStrip(active, hasLore = true) {
+  return `<div class="hud-tabs" id="hud-tabs">${TABS.filter(([id]) => hasLore || id !== 'lore').map(([id, label]) => `<div class="hud-tab${id === active ? ' on' : ''}" data-tab="${id}">${label}</div>`).join('')}</div>`;
+}
+
+/** Item/skill/passive lists. Entries are strings like "Iron Sword +10 ATK [X]" or objects with a name. */
+export function itemList(items, emptyText) {
+  const clean = (items || []).filter((item) => item && String(typeof item === 'object' ? item.name : item).trim() && String(typeof item === 'object' ? item.name : item).trim() !== '???');
+  if (!clean.length) return `<div class="empty">${esc(emptyText)}</div>`;
+  return clean.map((item) => {
+    const raw = typeof item === 'object' ? String(item.name ?? '') : String(item);
+    const equipped = /\[\s*x\s*\]\s*$/i.test(raw) || item.equipped;
+    const text = raw.replace(/\s*\[\s*x?\s*\]\s*$/i, '');
+    const progress = text.match(/:\s*(\d+)\s*\/\s*(\d+)/);
+    const sub = progress ? `<div class="hud-bar thin" style="background:#444"><i style="width:${pct(progress[1], progress[2])}%;background:#7e57c2"></i></div>` : '';
+    const detail = typeof item === 'object' ? [item.cost, item.type, item.effect].filter(Boolean).map(esc).join(' | ') : '';
+    return `<div class="li">• ${equipped ? '<span style="color:#C0A040">★</span> ' : ''}${esc(text)}${detail ? `<div class="sub">${detail}</div>` : ''}${sub}</div>`;
+  }).join('');
+}
+
+export function miniUnits(list, { title, cls = '', jumpType, emptyText, indexOf }) {
+  const rows = (list || []).map((unit, i) => {
+    const t = unit?.vehicle?.active ? unit.vehicle : unit;
+    const veh = ['car', 'ship'].includes(String(t.type || '').toLowerCase());
+    const eLabel = veh ? 'EN' : 'MP';
+    const eCurr = (veh ? t.en_curr ?? t.mp_curr : t.mp_curr ?? t.en_curr) ?? 0, eMax = (veh ? t.en_max ?? t.mp_max : t.mp_max ?? t.en_max) ?? 0;
+    return `<div class="hud-unit"><div class="top"><span class="rpg-jump" data-jump="${esc(indexOf(i))}">${esc(t.name || unit.name || 'Unit')}</span><span>HP ${esc(t.hp_curr ?? 0)}/${esc(t.hp_max ?? 0)} · ${eLabel} ${esc(eCurr)}/${esc(eMax)}</span></div>
+      <div class="hud-bar thin" style="margin:2px 0"><i style="width:${pct(t.hp_curr, t.hp_max)}%;background:${unit?.vehicle?.active ? '#AB47BC' : cls === 'foe' ? '#d32f2f' : '#4caf50'}"></i></div>
+      <div class="hud-bar thin" style="margin:2px 0"><i style="width:${pct(eCurr, eMax)}%;background:var(--hud-mp)"></i></div></div>`;
+  }).join('');
+  return `<div class="hud-sec ${cls}">${esc(title)}</div>${rows || `<div class="empty">${esc(emptyText)}</div>`}`;
+}
+
+export function hostiles(enemies, indexOf) {
+  if (!enemies?.length) return '';
+  return `<div class="hud-foes"><div class="hud-sec foe">⚔️ Active Hostiles</div>${enemies.map((enemy, i) => {
+    const t = enemy?.vehicle?.active ? enemy.vehicle : enemy;
+    return `<div style="margin-bottom:6px"><div style="display:flex;justify-content:space-between;color:#aaa"><span class="rpg-jump" data-jump="${esc(indexOf(i))}">${esc(t.name || 'Enemy')}</span><span>${esc(t.hp_curr ?? 0)}/${esc(t.hp_max ?? 0)}</span></div><div class="hud-bar thin" style="margin:2px 0"><i style="width:${pct(t.hp_curr, t.hp_max)}%;background:${enemy?.vehicle?.active ? '#AB47BC' : '#d32f2f'}"></i></div></div>`;
+  }).join('')}</div>`;
+}

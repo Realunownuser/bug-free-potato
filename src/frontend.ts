@@ -2,83 +2,8 @@ import { advanceWorldTime, buildPipeString, defaultRpgState, normalizeBondName, 
 import { setupNotes } from './notes.js';
 import { setupLore } from './lore.js';
 import { setupLog } from './log.js';
+import { PANEL_CSS, SKINS, normalizeSkin, topHtml, tabStrip, itemList, miniUnits, hostiles, pct } from './panel';
 
-const STYLE = `
-.rpg-hud { --rpg-accent:#d9b85f; --rpg-border:color-mix(in srgb, var(--rpg-accent) 35%, transparent); color: var(--lumiverse-text, #e8e4dc); background: var(--lumiverse-surface, #171717); padding: 16px; font: 14px/1.45 system-ui,sans-serif; }
-.rpg-hud[data-theme="forest"] { --rpg-accent:#80cbc4; }
-.rpg-hud[data-theme="arcane"] { --rpg-accent:#ce93d8; }
-.rpg-hud[data-theme="slate"] { --rpg-accent:#90caf9; }
-.rpg-hud[data-theme="sao"] { --rpg-accent:#4fc3f7; --rpg-border:color-mix(in srgb,#4fc3f7 48%,transparent); background:linear-gradient(145deg,#111a29,#17283a 58%,#111725); }
-.rpg-hud[data-theme="system"] { --rpg-accent:#00e5ff; --rpg-border:color-mix(in srgb,#00e5ff 55%,transparent); background:radial-gradient(ellipse at top,#10293a,#08111f 68%); font-family:ui-monospace,SFMono-Regular,monospace; }
-.rpg-hud[data-theme="fog"] { --rpg-accent:#c7ccd4; --rpg-border:color-mix(in srgb,#c7ccd4 36%,transparent); background:radial-gradient(ellipse at 45% 0%,#33313a,#15151a 64%); font-family:Georgia,'Times New Roman',serif; }
-.rpg-hud[data-theme="sao"] section { box-shadow:0 4px 16px #050a1480; border-radius:5px; }
-.rpg-hud[data-theme="system"] section { background:#08111abf; box-shadow:inset 0 0 15px #00e5ff12,0 0 7px #00e5ff20; border-radius:4px; }
-.rpg-hud[data-theme="system"] .rpg-pill { color:#a4f6ff; border-color:#00a9c4; }
-.rpg-hud[data-theme="fog"] section { background:#17171dcc; box-shadow:0 3px 18px #0008; }
-.rpg-hud[data-theme="fog"] h2,.rpg-hud[data-theme="fog"] h3 { letter-spacing:.06em; }
-.rpg-hud[data-theme="sao"] { color:#293747; background:linear-gradient(155deg,#eef5fa,#dce7ee); padding:20px; }
-.rpg-hud[data-theme="sao"] section { background:#f8fbfd; border:1px solid #a9c6d8; border-left:4px solid #37a9d4; color:#293747; }
-.rpg-hud[data-theme="sao"] h2 { padding:9px 12px; color:#eaf8ff; background:linear-gradient(90deg,#1f6692,#43afd2); border-radius:4px; box-shadow:0 3px 8px #182a3d55; }
-.rpg-hud[data-theme="sao"] h3 { color:#236c94; text-transform:uppercase; font-size:.92em; letter-spacing:.1em; }
-.rpg-hud[data-theme="sao"] button { background:#e8f4fa; color:#23546f; border-color:#8bb8ce; border-radius:3px; }
-.rpg-hud[data-theme="sao"] .bar { background:#c9d8df; }
-.rpg-hud[data-theme="sao"] .bar i { background:linear-gradient(90deg,#ef7a68,#ffbd79); }
-.rpg-hud[data-theme="system"] { padding:12px; }
-.rpg-hud[data-theme="system"] h2 { border-bottom:1px solid #00bcd466; padding:0 0 9px; text-transform:uppercase; letter-spacing:.12em; }
-.rpg-hud[data-theme="system"] section { border-left:2px solid #00e5ff; padding:10px 12px; }
-.rpg-hud[data-theme="system"] section h3::before { content:'[ '; opacity:.55; }
-.rpg-hud[data-theme="system"] section h3::after { content:' ]'; opacity:.55; }
-.rpg-hud[data-theme="system"] .grid { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:5px 12px; }
-.rpg-hud[data-theme="system"] .rpg-pill { border-radius:2px; background:#062232; }
-.rpg-hud[data-theme="system"] button { background:#082434; border-radius:2px; text-transform:uppercase; letter-spacing:.04em; }
-.rpg-hud[data-theme="system"] .bar,.rpg-hud[data-theme="system"] .timer-track { border-radius:0; background:#102630; }
-.rpg-hud[data-theme="system"] .bar i,.rpg-hud[data-theme="system"] .timer-track i { background:linear-gradient(90deg,#007c9a,#00e5ff); }
-.rpg-hud[data-theme="fog"] { padding:22px; }
-.rpg-hud[data-theme="fog"] h2 { border-bottom:1px solid #c7ccd455; padding-bottom:10px; font-weight:400; }
-.rpg-hud[data-theme="fog"] section { border-color:#c7ccd42e; border-radius:2px 12px 2px 12px; padding:15px 17px; }
-.rpg-hud[data-theme="fog"] section:nth-of-type(odd) { margin-right:18px; }
-.rpg-hud[data-theme="fog"] section:nth-of-type(even) { margin-left:18px; }
-.rpg-hud[data-theme="fog"] h3 { font-weight:400; text-transform:uppercase; }
-.rpg-hud[data-theme="fog"] .rpg-pill { border-radius:3px; color:#d8d5df; border-color:#898895; }
-.rpg-hud[data-theme="fog"] button { background:#25242b; border-color:#777580; border-radius:2px 8px 2px 8px; }
-.rpg-hud[data-theme="fog"] .bar,.rpg-hud[data-theme="fog"] .timer-track { background:#36343b; border-radius:2px; }
-.rpg-hud[data-theme="fog"] .bar i,.rpg-hud[data-theme="fog"] .timer-track i { background:linear-gradient(90deg,#777c88,#c7ccd4); }
-.rpg-hud h2,.rpg-hud h3 { margin: 0 0 10px; color: var(--rpg-accent); }
-.rpg-hud h2 { display:flex; justify-content:space-between; align-items:center; }
-.rpg-hud section { border:1px solid var(--rpg-border); border-radius:10px; padding:12px; margin:10px 0; }
-.rpg-hud .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; }
-.rpg-hud .muted { opacity:.72; }
-.rpg-hud .bar { height:7px; background:#343434; border-radius:6px; overflow:hidden; margin-top:5px; }
-.rpg-hud .bar i { display:block; height:100%; background:#cf4d4d; }
-.rpg-hud button,.rpg-hud input { font:inherit; }
-.rpg-hud button { border:1px solid #777; border-radius:6px; color:inherit; background:#303030; padding:5px 9px; cursor:pointer; }
-.rpg-hud input:not([type="checkbox"]),.rpg-hud textarea,.rpg-hud select { box-sizing:border-box; width:100%; color:inherit; background:#111; border:1px solid #555; border-radius:5px; padding:7px; }
-.rpg-hud .rpg-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:9px; align-items:end; }
-.rpg-hud .rpg-field { display:flex; flex-direction:column; align-items:stretch; gap:4px; margin:7px 0; }
-.rpg-hud .rpg-list-field { margin:10px 0; }
-.rpg-hud .rpg-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-.rpg-hud ul { margin:5px 0 0; padding-left:20px; }
-.rpg-hud label { display:flex; align-items:center; gap:7px; }
-.rpg-hud .rpg-pill { display:inline-block; border:1px solid #777; border-radius:12px; padding:1px 7px; margin:2px; font-size:.9em; }
-.rpg-hud .timer-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:center; padding:9px 0; border-bottom:1px solid #444; }
-.rpg-hud .timer-row:last-child { border-bottom:0; }
-.rpg-hud .timer-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
-.rpg-hud .timer-meta { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
-.rpg-hud .timer-track { grid-column:1/-1; height:5px; background:#343434; border-radius:5px; overflow:hidden; }
-.rpg-hud .timer-track i { display:block; height:100%; background:var(--rpg-accent); }
-.rpg-hud .bond-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 12px; align-items:center; padding:8px 0; border-bottom:1px solid #444; }
-.rpg-hud .bond-row:last-child { border-bottom:0; }
-.rpg-hud .bond-main { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 8px; align-items:center; }
-.rpg-hud .bond-main .timer-track { grid-column:1/-1; width:100%; }
-.rpg-hud .status-actions { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:8px; }
-.rpg-hud .status-add { display:flex; gap:6px; align-items:center; flex:1 1 220px; }
-.rpg-hud .status-add input { min-width:0; }
-.rpg-hud .meter-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:center; padding:5px 0; }
-.rpg-hud .meter-row .bar { grid-column:1/-1; }
-.rpg-hud.compact { padding:9px; font-size:13px; }
-.rpg-hud.compact section { padding:8px; margin:7px 0; }
-.rpg-hud.compact .timer-row { padding:5px 0; }
-`;
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 function bar(label, current, maximum) {
@@ -188,14 +113,47 @@ function entityGroup(title, group, entities, disabled) {
 }
 
 export function setup(ctx) {
-  const destroyNotes = setupNotes(ctx);
-  const destroyLore = setupLore(ctx);
-  const destroyLog = setupLog(ctx);
-  const tab = ctx.ui.registerDrawerTab({ id: 'rpg-hud', title: 'RPG HUD', shortName: 'RPG HUD', description: 'View RPG state from this chat', keywords: ['stats', 'party', 'inventory', 'quests'], headerTitle: 'RPG HUD' });
-  const removeStyle = ctx.dom.addStyle(STYLE);
-  const root = document.createElement('main');
+  // ---- panel layout (local to this browser) ----
+  const LAYOUT_KEY = 'rpg-hud-layout';
+  const layout = { w: 300, bodyH: 220, minimized: false, tab: 'party' };
+  try { Object.assign(layout, JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}')); } catch { /* ignore */ }
+  layout.w = Math.max(240, Math.min(720, Number(layout.w) || 300));
+  layout.bodyH = Math.max(80, Math.min(900, Number(layout.bodyH) || 220));
+  const saveLayout = () => { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout)); } catch { /* ignore */ } };
+
+  // ---- host surface: a floating widget (drawer tab as a fallback) ----
+  let widget = null;
+  let tab = null;
+  try {
+    widget = ctx.ui.createFloatWidget({ width: layout.minimized ? 44 : layout.w, height: layout.minimized ? 44 : 480, initialPosition: { x: Math.max(8, window.innerWidth - layout.w - 20), y: 50 }, snapToEdge: false, tooltip: 'RPG HUD', chromeless: true });
+  } catch { widget = null; }
+  if (!widget) tab = ctx.ui.registerDrawerTab({ id: 'rpg-hud', title: 'RPG HUD', shortName: 'RPG HUD', description: 'View RPG state from this chat', keywords: ['stats', 'party', 'inventory', 'quests'], headerTitle: 'RPG HUD' });
+  const removeStyle = ctx.dom.addStyle(PANEL_CSS);
+  const root = document.createElement('div');
   root.className = 'rpg-hud';
-  tab.root.replaceChildren(root);
+  (widget ? widget.root : tab.root).replaceChildren(root);
+
+  // ---- Log / Lore / Notes live inside the HUD as tabs ----
+  const embeds = {};
+  function embed(id, setupFn) {
+    const holder = document.createElement('div');
+    holder.className = `hud-embed hud-embed-${id}`;
+    const activate = [];
+    const handle = {
+      root: holder, setBadge() {}, setTitle() {}, setShortName() {}, destroy() {},
+      activate() { setTab(id); },
+      onActivate(fn) { activate.push(fn); return () => { const index = activate.indexOf(fn); if (index >= 0) activate.splice(index, 1); }; },
+    };
+    const wrap = (target, overrides) => new Proxy(target, { get(object, property) { if (property in overrides) return overrides[property]; const value = object[property]; return typeof value === 'function' ? value.bind(object) : value; } });
+    const uiFacade = wrap(ctx.ui, { registerDrawerTab: () => handle });
+    const destroy = setupFn(wrap(ctx, { ui: uiFacade }));
+    embeds[id] = { holder, activate, destroy };
+  }
+  embed('notes', setupNotes);
+  embed('lore', setupLore);
+  embed('log', setupLog);
+  const destroyEmbeds = () => Object.values(embeds).forEach((item) => { try { item.destroy?.(); } catch { /* ignore */ } });
+
   let state = null;
   let rawBlock = null;
   let diagnostics = [];
@@ -204,7 +162,6 @@ export function setup(ctx) {
   let theme = 'classic';
   let compact = false;
   let showFloatWidget = false;
-  let floatWidget = null;
   let blockedBonds = [];
   let editing = false;
   let rawEditing = false;
@@ -225,26 +182,7 @@ export function setup(ctx) {
   let confirmAction = null;
 
   function settingsControls() {
-    return `<section><h3>HUD preferences</h3><div class="rpg-grid"><label class="rpg-field"><span>Visual style</span><select data-hud-theme><option value="classic" ${theme === 'classic' ? 'selected' : ''}>Classic</option><option value="forest" ${theme === 'forest' ? 'selected' : ''}>Forest</option><option value="arcane" ${theme === 'arcane' ? 'selected' : ''}>Arcane</option><option value="slate" ${theme === 'slate' ? 'selected' : ''}>Slate</option><option value="sao" ${theme === 'sao' ? 'selected' : ''}>SAO</option><option value="system" ${theme === 'system' ? 'selected' : ''}>System</option><option value="fog" ${theme === 'fog' ? 'selected' : ''}>Gray Fog</option></select></label><label><input type="checkbox" data-compact ${compact ? 'checked' : ''}> Compact layout</label></div><label><input type="checkbox" data-float-widget ${showFloatWidget ? 'checked' : ''}> Show floating status widget</label><label><input type="checkbox" data-inject ${autoInject ? 'checked' : ''}> Add RPG state to generation prompt</label><p class="muted">Preferences are saved to your Lumiverse user storage. State is read from the latest assistant message containing &lt;rpg_state&gt;.</p><div class="rpg-actions"><button type="button" data-export-settings>Export settings</button><button type="button" data-import-settings>Import settings</button><button type="button" data-reset-settings>Reset preferences</button></div><label class="rpg-field"><span>Transfer code</span><textarea data-settings-code rows="3" spellcheck="false" placeholder="Paste an RPGHUD-1 transfer code here"></textarea></label>${blockedBonds.length ? `<details><summary>Ignored historical bonds (${blockedBonds.length})</summary><ul>${blockedBonds.map((name, index) => `<li>${escapeHtml(name)} <button type="button" data-unblock-bond="${index}" ${!state?.chatId ? 'disabled' : ''}>Unblock</button></li>`).join('')}</ul></details>` : ''}</section>`;
-  }
-
-  function updateFloatWidget() {
-    if (!showFloatWidget) { floatWidget?.setVisible(false); return; }
-    if (!floatWidget) {
-      try {
-        floatWidget = ctx.ui.createFloatWidget({ width: 250, height: 118, initialPosition: { x: 24, y: 96 }, snapToEdge: true, tooltip: 'RPG HUD status', chromeless: true });
-      } catch {
-        showFloatWidget = false;
-        notice = 'The floating widget needs the ui_panels permission.';
-        ctx.sendToBackend({ type: 'set_preferences', showFloatWidget: false });
-        return;
-      }
-    }
-      const accent = { classic: '#d9b85f', forest: '#80cbc4', arcane: '#ce93d8', slate: '#90caf9', sao: '#4fc3f7', system: '#00e5ff', fog: '#c7ccd4' }[theme];
-    const current = state ? `<strong>${escapeHtml(state.name || 'Player')}</strong><div>HP ${escapeHtml(state.hp_curr)}/${escapeHtml(state.hp_max)} · MP ${escapeHtml(state.mp_curr)}/${escapeHtml(state.mp_max)}</div><small>${escapeHtml(state.location || 'Unknown')} · ${escapeHtml(state.world_time?.month)} ${escapeHtml(state.world_time?.day)} ${escapeHtml(state.world_time?.clock)}</small>` : '<span>No RPG state loaded</span>';
-    floatWidget.root.innerHTML = `<div style="box-sizing:border-box;height:100%;padding:11px;border:1px solid ${accent};border-radius:11px;background:#171717ed;color:#eee;font:13px/1.55 system-ui,sans-serif;overflow:hidden"><div style="color:${accent};font-weight:700;margin-bottom:4px">RPG STATUS</div>${current}</div>`;
-    floatWidget.setSize(250, 118);
-    floatWidget.setVisible(true);
+    return `<section><h3>HUD preferences</h3><div class="rpg-grid"><label class="rpg-field"><span>Visual style</span><select data-hud-theme>${SKINS.map(([value, label]) => `<option value="${value}" ${normalizeSkin(theme) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label><input type="checkbox" data-compact ${compact ? 'checked' : ''}> Compact layout</label></div><label><input type="checkbox" data-inject ${autoInject ? 'checked' : ''}> Add RPG state to generation prompt</label><p class="muted">Preferences are saved to your Lumiverse user storage. State is read from the latest assistant message containing &lt;rpg_state&gt;.</p><div class="rpg-actions"><button type="button" data-export-settings>Export settings</button><button type="button" data-import-settings>Import settings</button><button type="button" data-reset-settings>Reset preferences</button><button type="button" data-reset-layout>Reset panel size &amp; position</button></div><label class="rpg-field"><span>Transfer code</span><textarea data-settings-code rows="3" spellcheck="false" placeholder="Paste an RPGHUD-1 transfer code here"></textarea></label>${blockedBonds.length ? `<details><summary>Ignored historical bonds (${blockedBonds.length})</summary><ul>${blockedBonds.map((name, index) => `<li>${escapeHtml(name)} <button type="button" data-unblock-bond="${index}" ${!state?.chatId ? 'disabled' : ''}>Unblock</button></li>`).join('')}</ul></details>` : ''}</section>`;
   }
 
   const textLines = (value) => (value ?? []).map((item) => typeof item === 'object' ? item.name ?? '' : item).join('\n');
@@ -397,10 +335,217 @@ export function setup(ctx) {
     });
   }
 
+  // ======================= panel helpers =======================
+  let viewRef = 'player';
+  let settingsOpen = false;
+  let manageOpen = false;
+  let adjustOpen = false;
+  const setTab = (id) => {
+    layout.tab = id; settingsOpen = false; saveLayout(); render();
+    embeds[id]?.activate.forEach((handler) => { try { handler(); } catch { /* ignore */ } });
+  };
+  const entityByRef = (ref) => {
+    if (!state) return null;
+    if (ref === 'player') return state;
+    if (ref === 'vehicle') return state.vehicle?.active ? state.vehicle : null;
+    const [group, index] = String(ref).split(':');
+    return state[group]?.[Number(index)] || null;
+  };
+  const stripEmoji = (text) => text.replace(/[\u{1F300}-\u{1FAFF}☀-➿️]\s*/gu, '');
+  const WEATHER = [[/rain|drizzle|storm|shower/i, '🌧️'], [/snow|blizzard|flurr/i, '❄️'], [/thunder|lightning/i, '⛈️'], [/fog|mist|haze/i, '🌫️'], [/cloud|overcast/i, '☁️'], [/wind|gale/i, '💨'], [/clear|sun|fair/i, '☀️'], [/night|moon/i, '🌙']];
+  const weatherEmoji = (weather) => (WEATHER.find(([pattern]) => pattern.test(String(weather || ''))) || [null, '🌤️'])[1];
+  const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function weekdayOf(time) {
+    const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    const month = months.indexOf(String(time?.month ?? '').slice(0, 3).toLowerCase()), day = Number(time?.day), year = Number(time?.year);
+    if (time?.weekday) return String(time.weekday);
+    if (month < 0 || !Number.isInteger(day) || !Number.isInteger(year) || year < 1) return '';
+    const date = new Date(0); date.setUTCFullYear(year, month, day);
+    return date.getUTCMonth() === month ? WEEKDAYS[date.getUTCDay()] : '';
+  }
+  function charOptions(skin) {
+    const clean = (label) => (skin === 'classic' ? label : stripEmoji(label));
+    const option = (ref, label) => `<option value="${escapeHtml(ref)}" ${ref === viewRef ? 'selected' : ''}>${escapeHtml(clean(label))}</option>`;
+    const group = (label, list, key, icon) => (list?.length ? `<optgroup label="${label}">${list.map((entity, index) => option(`${key}:${index}`, `${icon} ${entity.name || 'Unknown'}`)).join('')}</optgroup>` : '');
+    return option('player', `⭐ ${state.name || 'Player'}`)
+      + (state.vehicle?.active ? option('vehicle', `🚀 ${state.vehicle.name || 'Vehicle'}`) : '')
+      + group('Party', state.party, 'party', '🛡️') + group('NPCs', state.npcs, 'npcs', '👤') + group('Hostiles', state.enemies, 'enemies', '⚔️');
+  }
+  function viewModel(skin) {
+    let ent = entityByRef(viewRef);
+    if (!ent) { viewRef = 'player'; ent = state; }
+    const isVehicle = viewRef === 'vehicle';
+    const type = viewRef === 'player' || isVehicle ? 'player' : viewRef.startsWith('party') ? 'party' : viewRef.startsWith('npcs') ? 'npc' : 'enemy';
+    let headerColor = '#C0A040', icon = '⭐', vehicleColor = '';
+    if (type === 'party') icon = '🛡️';
+    if (type === 'enemy') { headerColor = '#ff5252'; icon = '⚔️'; }
+    if (type === 'npc') { headerColor = '#00e5ff'; icon = '👤'; }
+    const vtype = String(ent.type || '').toLowerCase();
+    if (isVehicle) {
+      const look = { ship: ['#00E5FF', '#00838F', '🚀'], car: ['#FF9800', '#FB8C00', '🚗'], transport: ['#8BC34A', '#7CB342', '🚊'] }[vtype] || ['#E040FB', '#AB47BC', '🤖'];
+      [headerColor, vehicleColor, icon] = look;
+    }
+    const en = ['car', 'ship'].includes(vtype);
+    const energy = { label: en ? 'EN' : 'MP', curr: (en ? ent.en_curr ?? ent.mp_curr : ent.mp_curr ?? ent.en_curr) ?? '???', max: (en ? ent.en_max ?? ent.mp_max : ent.mp_max ?? ent.en_max) ?? '???' };
+    const time = state.world_time || {};
+    const bond = (type === 'party' || type === 'npc') && ent.bond !== undefined && ent.bond !== '' ? Number(ent.bond) : null;
+    const ok = !diagnostics.length;
+    return {
+      skin, type, isVehicle, icon, headerColor, vehicleColor, ent,
+      hpLabel: isVehicle ? 'HULL' : 'HP', hp: { curr: ent.hp_curr ?? '???', max: ent.hp_max ?? '???' }, energy, bond: Number.isFinite(bond) ? bond : null,
+      meters: ent.meters || [], stats: ent.stats || {}, status: (ent.status_effects || []).filter(Boolean),
+      time, weekday: weekdayOf(time), weatherEmoji: weatherEmoji(time.weather), location: state.location, combat: state.combat,
+      charOptions: charOptions(skin),
+      indicatorColor: ok ? '#69f0ae' : '#ffb300', indicatorTitle: ok ? 'Latest RPG block parsed cleanly. Click to rescan.' : `${diagnostics.length} pipe problem(s) in the latest block. Click to rescan.`,
+    };
+  }
+  const partyIndex = (key) => (index) => `${key}:${index}`;
+  function bondsHtml() {
+    if (!state.bonds?.length) return '<div class="empty">No bonds recorded</div>';
+    return state.bonds.map((bond, index) => ({ bond, index })).sort((a, b) => Number(b.bond.bond) - Number(a.bond.bond)).map(({ bond, index }) => {
+      const value = Number(bond.bond) || 0, linked = [...(state.party || []), ...(state.npcs || [])].some((entity) => normalizeBondName(entity.name) === normalizeBondName(bond.name));
+      const previous = bond.prev === null || bond.prev === undefined || bond.prev === value ? '' : ` · ${value > bond.prev ? '↑' : '↓'} from ${escapeHtml(bond.prev)}`;
+      return `<div class="bond-row"><div class="bond-main"><strong>${escapeHtml(bond.name)}</strong><span>${value >= 101 ? '∞' : escapeHtml(value)}${previous}</span><span class="muted">${linked ? 'In scene' : 'Away'}</span><div class="timer-track"><i style="width:${Math.max(0, Math.min(100, value))}%"></i></div></div><div class="timer-actions"><button type="button" data-bond-adjust="${index}" data-delta="-1" ${savePending || value <= 0 ? 'disabled' : ''}>−1</button><button type="button" data-bond-adjust="${index}" data-delta="1" ${savePending || value >= 101 ? 'disabled' : ''}>+1</button></div></div>`;
+    }).join('');
+  }
+  function timersHtml() {
+    const time = state.world_time || {};
+    const advance = `<div class="rpg-actions" style="margin:0 0 6px"><button type="button" data-advance-time="60" ${savePending ? 'disabled' : ''}>+1 hour</button><button type="button" data-advance-time="1440" ${savePending ? 'disabled' : ''}>+1 day</button><button type="button" data-advance-turn ${savePending || !(state.timers || []).some((timer) => timerInfo(timer, time).mode === 'turns' && timerInfo(timer, time).current > 0) ? 'disabled' : ''}>Advance turn</button></div>`;
+    const rows = state.timers?.length ? state.timers.map((timer, index) => {
+      const info = timerInfo(timer, time);
+      const controls = info.mode === 'charges' ? `<button type="button" data-timer-adjust="${index}" data-delta="-1" ${savePending || info.current <= 0 ? 'disabled' : ''}>Spend</button><button type="button" data-timer-adjust="${index}" data-delta="1" ${savePending || info.current >= info.total ? 'disabled' : ''}>Restore</button>` : info.mode === 'turns' ? `<button type="button" data-timer-adjust="${index}" data-delta="-1" ${savePending || info.current <= 0 ? 'disabled' : ''}>−1</button><button type="button" data-timer-adjust="${index}" data-delta="1" ${savePending ? 'disabled' : ''}>+1</button>` : '';
+      const actions = `<div class="timer-actions">${controls}<button type="button" data-timer-remove="${index}" ${savePending ? 'disabled' : ''}>Remove</button></div>`;
+      return `<div class="timer-row"><div><strong>${escapeHtml(timer.owner ? `${timer.owner}/` : '')}${escapeHtml(timer.name)}</strong><div class="timer-meta"><span>${escapeHtml(info.label)}</span><span class="rpg-pill">${escapeHtml(timer.kind || 'CD')}</span>${timer.kept ? '<span class="muted">carried forward</span>' : ''}${timer.repaired ? '<span class="muted">auto-ticked</span>' : ''}</div></div>${actions}${info.pct !== undefined ? `<div class="timer-track"><i style="width:${info.pct}%"></i></div>` : ''}</div>`;
+    }).join('') : '<div class="empty">No timers</div>';
+    const add = `<div class="status-actions"><label class="status-add"><input type="text" data-new-timer placeholder="Name:Value:KIND or Owner/Name:Value:KIND" ${savePending ? 'disabled' : ''}><button type="button" data-timer-add ${savePending ? 'disabled' : ''}>Add</button></label></div>`;
+    return advance + rows + add;
+  }
+  function partyTabHtml() {
+    const manage = `<details class="hud-adjust" data-manage ${manageOpen ? 'open' : ''}><summary>Manage roster &amp; adjust values</summary>${state.vehicle?.active ? interactiveEntityCard(state.vehicle, 'vehicle', savePending) : ''}${entityGroup('Party', 'party', state.party, savePending)}${entityGroup('Enemies', 'enemies', state.enemies, savePending)}${entityGroup('NPCs', 'npcs', state.npcs, savePending)}</details>`;
+    return miniUnits(state.party, { title: '🛡️ Party', emptyText: 'No party members', indexOf: partyIndex('party') })
+      + '<div style="border-top:1px solid #444;margin:8px 0"></div>'
+      + miniUnits(state.npcs, { title: '👤 NPCs', cls: 'npc', emptyText: 'No NPCs', indexOf: partyIndex('npcs') }) + manage;
+  }
+  function settingsHtml() {
+    const composerReady = Boolean(typeof ctx.composer?.getState === 'function' && typeof ctx.composer?.insertText === 'function' && Number(ctx.host?.capabilities?.['composer-v1']) >= 1 && ctx.composer.getState().mounted);
+    const tools = state ? `<section><h3>State tools</h3><div class="rpg-actions"><button type="button" data-insert-state ${!composerReady ? 'disabled' : ''}>Insert state into composer</button><button type="button" data-remind-state ${savePending ? 'disabled' : ''}>Update latest reply</button><button type="button" data-reset-state ${savePending ? 'disabled' : ''}>Reset state</button></div><p class="muted">${composerReady ? 'The current block will be appended to your message draft.' : 'The Lumiverse chat composer is not available in this view.'}</p></section>` : '';
+    return `<h3>⚙️ Settings</h3>${tools}${settingsControls()}`;
+  }
+  function bodyHtml(vm) {
+    if (settingsOpen) return settingsHtml();
+    const ent = vm.ent;
+    switch (layout.tab) {
+      case 'party': return partyTabHtml();
+      case 'bonds': return bondsHtml();
+      case 'timers': return timersHtml();
+      case 'inventory': return itemList(ent.inventory, 'No Items');
+      case 'skills': return itemList(ent.skills, 'No Skills Learned');
+      case 'passives': return itemList(ent.passives, 'No Passives');
+      case 'mastery': return itemList(ent.masteries, 'No Masteries');
+      case 'quests': return itemList(state.quests, 'No Active Quests');
+      case 'env': return itemList(state.env_effects, 'No Environmental Effects');
+      default: return `<div data-embed-slot="${escapeHtml(layout.tab)}"></div>`;
+    }
+  }
+  const footerHtml = () => `<div class="hud-foot"><button type="button" data-open-settings title="Settings">⚙️</button><button type="button" data-scan title="Scan the chat again">↻</button>${state ? '<button type="button" data-edit title="Edit the RPG state">✏️</button>' : ''}</div>${state?.dankcoin ? `<div class="hud-coin">💰 ${escapeHtml(state.dankcoin)}</div>` : ''}<div class="hud-resize" data-spindle-float-resize-handle title="Drag to resize"><svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M9 1v8H1M9 5L5 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>`;
+  function noticesHtml() {
+    if (!state) return '';
+    const time = state.world_time || {};
+    const weekdayIssue = weekdayMismatch(time);
+    const weekdayWarning = weekdayIssue ? `<section><strong>Check the weekday</strong><p class="muted">The block says ${escapeHtml(weekdayIssue.written)}, but ${escapeHtml(weekdayIssue.month)} ${escapeHtml(weekdayIssue.day)}, ${escapeHtml(weekdayIssue.year)} falls on ${escapeHtml(weekdayIssue.correct)} in the calendar.</p><button type="button" data-fix-weekday ${weekdayPending ? 'disabled' : ''}>${weekdayPending ? 'Correcting…' : `Correct to ${escapeHtml(weekdayIssue.correct)}`}</button></section>` : '';
+    const diagnosticsHtml = diagnostics.length ? `<section><h3>Pipe diagnostics (${diagnostics.length})</h3><ul>${diagnostics.map((item) => `<li><strong>Line ${item.line}, character ${item.char + 1}</strong>: ${escapeHtml(item.message)}<pre style="overflow:auto;padding:7px;background:#111"><code>${escapeHtml(item.snippet)}\n${' '.repeat(Math.min(160, item.char))}^</code></pre></li>`).join('')}</ul><button type="button" data-open-diagnostics>Open raw editor</button></section>` : '';
+    const confirm = confirmAction === 'remind' ? `<section><h3>Update the latest assistant reply?</h3><p>This replaces its RPG state block, or appends one if it has none.</p><div class="rpg-actions"><button type="button" data-confirm-remind ${savePending ? 'disabled' : ''}>Update reply</button><button type="button" data-cancel-state-action>Cancel</button></div></section>` : confirmAction === 'reset' ? `<section><h3>Reset RPG state?</h3><p>This replaces the latest RPG block with the default empty state.</p><div class="rpg-actions"><button type="button" data-confirm-reset ${savePending ? 'disabled' : ''}>Reset state</button><button type="button" data-cancel-state-action>Cancel</button></div></section>` : '';
+    return `${notice ? `<div class="hud-notice">${escapeHtml(notice)}</div>` : ''}${confirm}${diagnosticsHtml}${weekdayWarning}${listChangeHtml()}${historyCleanupHtml()}`;
+  }
+  function panelHtml() {
+    const skin = normalizeSkin(theme);
+    if (!state) {
+      return `<div class="hud-head" data-drag><div class="who"><span style="font-size:1.2em">⭐</span><b style="color:var(--hud-accent)">RPG HUD</b></div><div class="ctl"><button type="button" id="hud-min" title="Minimize">_</button></div></div>
+        ${notice ? `<div class="hud-notice">${escapeHtml(notice)}</div>` : ''}<div class="hud-body" style="height:${layout.bodyH}px">${settingsOpen ? settingsHtml() : `<p>${escapeHtml(error || 'No RPG state found in the latest assistant messages.')}</p><p class="muted">Ask the model to end each reply with an &lt;rpg_state&gt; block, then press ↻.</p>`}</div>${footerHtml()}`;
+    }
+    const vm = viewModel(skin);
+    const notices = noticesHtml();
+    return `${topHtml(vm)}
+      <details class="hud-adjust" data-adjust ${adjustOpen ? 'open' : ''}><summary>Adjust ${escapeHtml(vm.ent.name || 'player')}</summary>${entityControls(vm.ent, vm.isVehicle ? 'vehicle' : viewRef, savePending)}</details>
+      ${notices ? `<div class="hud-notices">${notices}</div>` : ''}
+      ${tabStrip(settingsOpen ? '' : layout.tab)}
+      <div class="hud-body" style="height:${layout.bodyH}px">${bodyHtml(vm)}</div>
+      ${hostiles(state.enemies, partyIndex('enemies'))}${footerHtml()}`;
+  }
   function render() {
-    root.dataset.theme = theme;
-    root.classList.toggle('compact', compact);
-    updateFloatWidget();
+    const skin = normalizeSkin(theme);
+    root.dataset.skin = skin;
+    if (layout.minimized) {
+      root.className = 'hud-orb';
+      const color = !state ? '#888' : diagnostics.length ? '#ffb300' : '#69f0ae';
+      root.innerHTML = `<span class="hud-dot" style="background:${color}" title="Open the RPG HUD"></span>`;
+      root.onclick = () => { layout.minimized = false; saveLayout(); render(); };
+      fit();
+      return;
+    }
+    root.onclick = null;
+    root.className = `rpg-hud${compact ? ' compact' : ''}${editing ? ' editing' : ''}`;
+    const bodyScroll = root.querySelector('.hud-body')?.scrollTop ?? 0;
+    const tabScroll = root.querySelector('.hud-tabs')?.scrollLeft ?? 0;
+    renderInner();
+    if (!editing) {
+      root.innerHTML = panelHtml();
+      const slot = root.querySelector('[data-embed-slot]');
+      if (slot && embeds[slot.dataset.embedSlot]) slot.appendChild(embeds[slot.dataset.embedSlot].holder);
+      bindStateHandlers();
+      bindActions();
+      const body = root.querySelector('.hud-body'); if (body) body.scrollTop = bodyScroll;
+      const tabs = root.querySelector('.hud-tabs'); if (tabs) tabs.scrollLeft = tabScroll;
+    } else {
+      root.insertAdjacentHTML('afterbegin', '<div class="hud-head" data-drag><b style="color:var(--hud-accent)">✏️ Editing RPG state</b></div>');
+    }
+    bindPanel();
+    fit();
+  }
+  let lastSize = '';
+  function fit() {
+    if (!widget) return;
+    const w = layout.minimized ? 44 : layout.w;
+    const h = layout.minimized ? 44 : Math.min(Math.ceil(root.scrollHeight) + 4, Math.max(220, window.innerHeight - 16));
+    const key = `${w}x${h}`;
+    if (key === lastSize) return;
+    lastSize = key;
+    widget.setSize(w, h);
+  }
+  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fit()) : null;
+  resizeObserver?.observe(root);
+  // Only the header and info box drag the panel; everything else keeps normal pointer behaviour.
+  function bindPanel() {
+    root.querySelectorAll('.hud-body, .hud-tabs, .hud-foot, .hud-notices, .hud-adjust, .hud-resize, section, textarea').forEach((element) => element.addEventListener('pointerdown', (event) => event.stopPropagation()));
+    root.querySelector('#hud-min')?.addEventListener('click', () => { layout.minimized = true; saveLayout(); render(); });
+    root.querySelector('.hud-resize')?.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      const startX = event.clientX, startY = event.clientY, startW = layout.w, startH = layout.bodyH;
+      const move = (e) => {
+        layout.w = Math.max(240, Math.min(720, Math.round(startW + e.clientX - startX)));
+        layout.bodyH = Math.max(80, Math.min(900, Math.round(startH + e.clientY - startY)));
+        const body = root.querySelector('.hud-body'); if (body) body.style.height = `${layout.bodyH}px`;
+        fit();
+      };
+      const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); saveLayout(); };
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+    });
+  }
+  function bindActions() {
+    root.querySelector('#hud-char')?.addEventListener('change', (event) => { viewRef = event.currentTarget.value; render(); });
+    root.querySelectorAll('[data-tab]').forEach((element) => element.addEventListener('click', () => setTab(element.dataset.tab)));
+    root.querySelectorAll('[data-jump]').forEach((element) => element.addEventListener('click', () => { viewRef = element.dataset.jump; render(); }));
+    root.querySelector('[data-open-settings]')?.addEventListener('click', () => { settingsOpen = !settingsOpen; render(); });
+    root.querySelector('#hud-indicator')?.addEventListener('click', () => ctx.sendToBackend({ type: 'scan' }));
+    root.querySelector('[data-manage]')?.addEventListener('toggle', (event) => { manageOpen = event.currentTarget.open; });
+    root.querySelector('[data-adjust]')?.addEventListener('toggle', (event) => { adjustOpen = event.currentTarget.open; });
+    root.querySelector('[data-reset-layout]')?.addEventListener('click', () => {
+      Object.assign(layout, { w: 300, bodyH: 220, minimized: false });
+      saveLayout(); widget?.moveTo(Math.max(8, window.innerWidth - 320), 50); lastSize = ''; render();
+    });
+  }
+
+  function renderInner() {
     if (editing && state) {
       if (!rawEditing) { renderEditor(); return; }
       root.innerHTML = `<h2>Edit RPG state</h2><p class="muted">Edit the pipe block from the latest assistant reply. The saved block replaces only that message's current &lt;rpg_state&gt; block.</p><textarea data-block spellcheck="false" style="box-sizing:border-box;width:100%;min-height:60vh;padding:10px;background:#111;color:inherit;border:1px solid #777;border-radius:6px;font:12px/1.5 ui-monospace,monospace">${escapeHtml(rawDraft)}</textarea><div style="display:flex;gap:8px;margin-top:10px"><button type="button" data-save ${savePending ? 'disabled' : ''}>${savePending ? 'Saving…' : 'Save to chat'}</button><button type="button" data-cancel>Cancel</button></div>`;
@@ -415,42 +560,11 @@ export function setup(ctx) {
       root.querySelector('[data-cancel]')?.addEventListener('click', cancelEdit);
       return;
     }
-    if (!state) {
-      root.innerHTML = `<h2>RPG HUD <button type="button" data-scan>Scan chat</button></h2><p>${escapeHtml(error || 'No RPG state found in the latest assistant messages.')}</p>${notice ? `<p class="muted">${escapeHtml(notice)}</p>` : ''}${settingsControls()}`;
-      bindControls();
-      return;
-    }
-    const player = { ...state, stats: state.stats };
-    const time = state.world_time || {};
-    const weekdayIssue = weekdayMismatch(time);
-    const weekdayWarning = weekdayIssue ? `<section><strong>Check the weekday</strong><p class="muted">The block says ${escapeHtml(weekdayIssue.written)}, but ${escapeHtml(weekdayIssue.month)} ${escapeHtml(weekdayIssue.day)}, ${escapeHtml(weekdayIssue.year)} falls on ${escapeHtml(weekdayIssue.correct)} in the calendar.</p><button type="button" data-fix-weekday ${weekdayPending ? 'disabled' : ''}>${weekdayPending ? 'Correcting…' : `Correct to ${escapeHtml(weekdayIssue.correct)}`}</button></section>` : '';
-    const diagnosticsHtml = diagnostics.length ? `<section><h3>Pipe diagnostics (${diagnostics.length})</h3><ul>${diagnostics.map((item) => `<li><strong>Line ${item.line}, character ${item.char + 1}</strong>: ${escapeHtml(item.message)}<pre style="overflow:auto;padding:7px;background:#111"><code>${escapeHtml(item.snippet)}\n${' '.repeat(Math.min(160, item.char))}^</code></pre></li>`).join('')}</ul><button type="button" data-open-diagnostics>Open raw editor</button></section>` : '';
-    const composerReady = Boolean(typeof ctx.composer?.getState === 'function' && typeof ctx.composer?.insertText === 'function' && Number(ctx.host?.capabilities?.['composer-v1']) >= 1 && ctx.composer.getState().mounted);
-    const stateActionConfirm = confirmAction === 'remind' ? `<section><h3>Update the latest assistant reply?</h3><p>This replaces its RPG state block, or appends one if it has none.</p><div class="rpg-actions"><button type="button" data-confirm-remind ${savePending ? 'disabled' : ''}>Update reply</button><button type="button" data-cancel-state-action>Cancel</button></div></section>` : confirmAction === 'reset' ? `<section><h3>Reset RPG state?</h3><p>This replaces the latest RPG block with the default empty state.</p><div class="rpg-actions"><button type="button" data-confirm-reset ${savePending ? 'disabled' : ''}>Reset state</button><button type="button" data-cancel-state-action>Cancel</button></div></section>` : '';
-    root.innerHTML = `<h2>RPG HUD <span><button type="button" data-edit>Edit</button> <button type="button" data-scan>Refresh</button></span></h2>${notice ? `<p class="muted">${escapeHtml(notice)}</p>` : ''}${stateActionConfirm}<section><h3>State tools</h3><div class="rpg-actions"><button type="button" data-insert-state ${!composerReady ? 'disabled' : ''}>Insert state into composer</button><button type="button" data-remind-state ${savePending ? 'disabled' : ''}>Update latest reply</button><button type="button" data-reset-state ${savePending ? 'disabled' : ''}>Reset state</button></div><p class="muted">${composerReady ? 'The current block will be appended to your message draft.' : 'The Lumiverse chat composer is not available in this view.'}</p></section>${diagnosticsHtml}${weekdayWarning}${listChangeHtml()}${historyCleanupHtml()}
-      <section><div class="grid"><div><strong>${escapeHtml(state.name || 'Player')}</strong><div class="muted">${escapeHtml(state.location || 'Unknown')}</div></div><div><strong>${escapeHtml(time.month)} ${escapeHtml(time.day)} ${escapeHtml(time.year)}</strong><div class="muted">${escapeHtml(time.clock)} · ${escapeHtml(time.weather || 'Unknown')}</div></div></div>
-      <div class="grid">${bar('HP', player.hp_curr, player.hp_max)}${bar('MP', player.mp_curr, player.mp_max)}</div>
-      <p>${Object.entries(player.stats || {}).map(([key, value]) => `${escapeHtml(key.toUpperCase())} ${escapeHtml(value)}`).join(' · ')}</p>
-      <p class="muted">${state.combat?.active ? `Combat · Round ${escapeHtml(state.combat.round)}` : 'Out of combat'}${state.dankcoin ? ` · Coin ${escapeHtml(state.dankcoin)}` : ''}</p>${entityControls(player, 'player', savePending)}<div class="rpg-actions"><button type="button" data-advance-time="60" ${savePending ? 'disabled' : ''}>Advance 1 hour</button><button type="button" data-advance-time="1440" ${savePending ? 'disabled' : ''}>Advance 1 day</button></div></section>
-      ${state.vehicle?.active ? interactiveEntityCard(state.vehicle, 'vehicle', savePending) : ''}
-      ${listBlock('Inventory', state.inventory)}${listBlock('Skills', state.skills)}${listBlock('Passives', state.passives)}${listBlock('Masteries', state.masteries)}${listBlock('Quests', state.quests)}${listBlock('Environment', state.env_effects)}
-      <section><h3>Bonds</h3>${state.bonds?.length ? `<div>${state.bonds.map((bond, index) => ({ bond, index })).sort((a, b) => Number(b.bond.bond) - Number(a.bond.bond)).map(({ bond, index }) => {
-        const value = Number(bond.bond) || 0, linked = [...(state.party || []), ...(state.npcs || [])].some((entity) => normalizeBondName(entity.name) === normalizeBondName(bond.name));
-        const previous = bond.prev === null || bond.prev === undefined || bond.prev === value ? '' : ` · ${value > bond.prev ? '↑' : '↓'} from ${escapeHtml(bond.prev)}`;
-        return `<div class="bond-row"><div class="bond-main"><strong>${escapeHtml(bond.name)}</strong><span>${value >= 101 ? '∞' : escapeHtml(value)}${previous}</span><span class="muted">${linked ? 'In scene' : 'Away'}</span><div class="timer-track"><i style="width:${Math.max(0, Math.min(100, value))}%"></i></div></div><div class="timer-actions"><button type="button" data-bond-adjust="${index}" data-delta="-1" ${savePending || value <= 0 ? 'disabled' : ''}>−1</button><button type="button" data-bond-adjust="${index}" data-delta="1" ${savePending || value >= 101 ? 'disabled' : ''}>+1</button></div></div>`;
-      }).join('')}</div>` : '<span class="muted">None recorded</span>'}</section>
-      ${entityGroup('Party', 'party', state.party, savePending)}
-      ${entityGroup('Enemies', 'enemies', state.enemies, savePending)}
-      ${entityGroup('NPCs', 'npcs', state.npcs, savePending)}
-      <section><h3>Timers <button type="button" data-advance-turn ${savePending || !(state.timers || []).some((timer) => timerInfo(timer, time).mode === 'turns' && timerInfo(timer, time).current > 0) ? 'disabled' : ''}>Advance turn</button></h3>${state.timers?.length ? state.timers.map((timer, index) => {
-        const info = timerInfo(timer, time);
-        const controls = info.mode === 'charges' ? `<button type="button" data-timer-adjust="${index}" data-delta="-1" ${savePending || info.current <= 0 ? 'disabled' : ''}>Spend</button><button type="button" data-timer-adjust="${index}" data-delta="1" ${savePending || info.current >= info.total ? 'disabled' : ''}>Restore</button>` : info.mode === 'turns' ? `<button type="button" data-timer-adjust="${index}" data-delta="-1" ${savePending || info.current <= 0 ? 'disabled' : ''}>−1</button><button type="button" data-timer-adjust="${index}" data-delta="1" ${savePending ? 'disabled' : ''}>+1</button>` : '';
-        const actions = `<div class="timer-actions">${controls}<button type="button" data-timer-remove="${index}" ${savePending ? 'disabled' : ''}>Remove</button></div>`;
-        return `<div class="timer-row"><div><strong>${escapeHtml(timer.owner ? `${timer.owner}/` : '')}${escapeHtml(timer.name)}</strong><div class="timer-meta"><span>${escapeHtml(info.label)}</span><span class="rpg-pill">${escapeHtml(timer.kind || 'CD')}</span>${timer.kept ? '<span class="muted">carried forward</span>' : ''}${timer.repaired ? '<span class="muted">auto-ticked</span>' : ''}</div></div>${actions}${info.pct !== undefined ? `<div class="timer-track"><i style="width:${info.pct}%"></i></div>` : ''}</div>`;
-      }).join('') : '<span class="muted">None</span>'}<div class="status-actions"><label class="status-add"><input type="text" data-new-timer placeholder="Name:Value:KIND or Owner/Name:Value:KIND" ${savePending ? 'disabled' : ''}><button type="button" data-timer-add ${savePending ? 'disabled' : ''}>Add timer</button></label></div></section>
-      ${settingsControls()}`;
+  }
+  function bindStateHandlers() {
     bindControls();
     bindHistoryCleanup();
+    if (!state) return;
     root.querySelector('[data-open-diagnostics]')?.addEventListener('click', () => {
       if (!rawBlock) return;
       editing = true; rawEditing = true; rawDraft = `<rpg_state>\n${rawBlock}\n</rpg_state>`; editSnapshot = JSON.parse(JSON.stringify(state)); render();
@@ -698,7 +812,7 @@ export function setup(ctx) {
         if (!code.startsWith('RPGHUD-1:')) throw new Error();
         const imported = JSON.parse(atob(code.slice('RPGHUD-1:'.length)));
         if (!imported || !['classic', 'forest', 'arcane', 'slate', 'sao', 'system', 'fog'].includes(imported.theme) || typeof imported.compact !== 'boolean' || typeof imported.autoInject !== 'boolean' || (imported.showFloatWidget !== undefined && typeof imported.showFloatWidget !== 'boolean')) throw new Error();
-        theme = imported.theme; compact = imported.compact; autoInject = imported.autoInject; showFloatWidget = Boolean(imported.showFloatWidget);
+        theme = normalizeSkin(imported.theme); compact = imported.compact; autoInject = imported.autoInject; showFloatWidget = Boolean(imported.showFloatWidget);
         notice = 'Settings imported and saved.';
         render();
         ctx.sendToBackend({ type: 'set_preferences', theme, compact, autoInject, showFloatWidget });
@@ -727,7 +841,7 @@ export function setup(ctx) {
 
   const unsubBackend = ctx.onBackendMessage((payload) => {
     if (payload?.type === 'state') { state = payload.state ? { ...payload.state, chatId: payload.chatId, messageId: payload.messageId } : null; rawBlock = payload.rawBlock || null; diagnostics = payload.diagnostics || []; listChanges = payload.changes || []; changeKey = payload.changeKey || null; error = payload.found ? '' : 'No RPG state block found in this chat.'; editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; pendingManualChanges = null; savePending = false; weekdayPending = false; restoringDescription = null; confirmAction = null; notice = ''; render(); }
-    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = ['classic', 'forest', 'arcane', 'slate', 'sao', 'system', 'fog'].includes(payload.settings?.theme) ? payload.settings.theme : 'classic'; compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
+    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
     if (payload?.type === 'saved') { editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; savePending = false; notice = 'State saved to the latest assistant message.'; render(); }
     if (payload?.type === 'history_cleanup_available') { pendingCleanup = { chatId: payload.chatId, bonds: payload.bonds || [], timers: payload.timers || [] }; confirmCleanup = false; cleanupPending = false; render(); }
     if (payload?.type === 'history_scrubbed') { pendingCleanup = null; confirmCleanup = false; cleanupPending = false; notice = `Cleaned ${payload.changed || 0} earlier message(s) and swipe(s).`; render(); }
@@ -737,12 +851,12 @@ export function setup(ctx) {
     if (payload?.type === 'state_reminded') { savePending = false; confirmAction = null; notice = 'The latest assistant reply now contains the current RPG state.'; render(); }
     if (payload?.type === 'error') { savePending = false; cleanupPending = false; weekdayPending = false; restoringDescription = null; error = payload.message || 'The chat could not be scanned.'; notice = error; render(); }
   });
-  const unsubActivate = tab.onActivate(() => ctx.sendToBackend({ type: 'scan' }));
+  const unsubActivate = tab ? tab.onActivate(() => ctx.sendToBackend({ type: 'scan' })) : () => {};
   const unsubEvents = ['MESSAGE_SENT', 'MESSAGE_EDITED', 'MESSAGE_DELETED', 'MESSAGE_SWIPED', 'SWIPE_EDITED', 'CHAT_CHANGED', 'CHAT_SWITCHED']
     .map((name) => ctx.events.on(name, (payload) => ctx.sendToBackend({ type: 'scan', chatId: payload?.chatId })))
     .filter((unsubscribe) => typeof unsubscribe === 'function');
   render();
   ctx.sendToBackend({ type: 'scan' });
-  return () => { unsubBackend(); unsubActivate(); for (const unsubscribe of unsubEvents) unsubscribe(); floatWidget?.destroy(); destroyLog(); destroyLore(); destroyNotes(); tab.destroy(); removeStyle(); };
+  return () => { unsubBackend(); unsubActivate(); for (const unsubscribe of unsubEvents) unsubscribe(); resizeObserver?.disconnect(); destroyEmbeds(); widget?.destroy(); tab?.destroy(); removeStyle(); };
 }
 
