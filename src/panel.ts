@@ -820,7 +820,13 @@ function bar(label, curr, max, cls = '', color = '', sao) {
     const [c1, c2] = sao.stops || (color ? [color, color] : ['#7fd4ff', '#2e8fd6']);
     return `${line}${saoBarMarkup(cls, p, c1, c2, sao.key)}`;
   }
-  return `${line}<div class="hud-bar ${cls}"><i style="width:${p}%;${color ? `background:${color};` : ''}"></i></div>`;
+  // Classic's player HP/MP bars have no skin-specific CSS of their own (unlike System/Fog's
+  // "sys-cap" bars, or the party/NPC/foe bars below, which both always pass an explicit
+  // inline color) -- without one of those a plain `.hud-bar.hp`/`.hud-bar.mp` had no fill
+  // color at all, so default to the same --hud-hp/--hud-mp variables the rest of the
+  // Classic skin already defines.
+  const fill = color || (cls === 'hp' ? 'var(--hud-hp)' : cls === 'mp' ? 'var(--hud-mp)' : '');
+  return `${line}<div class="hud-bar ${cls}"><i style="width:${p}%;${fill ? `background:${fill};` : ''}"></i></div>`;
 }
 
 // keyPrefix keeps the Console's and the Vitals card's tween state independent: both
