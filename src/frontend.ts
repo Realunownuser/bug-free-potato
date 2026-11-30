@@ -788,9 +788,22 @@ export function setup(ctx) {
   function bondsHtml() {
     if (!state.bonds?.length) return '<div class="empty">No bonds recorded</div>';
     return state.bonds.map((bond, index) => ({ bond, index })).sort((a, b) => Number(b.bond.bond) - Number(a.bond.bond)).map(({ bond, index }) => {
-      const value = Number(bond.bond) || 0, linked = [...(state.party || []), ...(state.npcs || [])].some((entity) => normalizeBondName(entity.name) === normalizeBondName(bond.name));
-      const previous = bond.prev === null || bond.prev === undefined || bond.prev === value ? '' : ` · ${value > bond.prev ? '↑' : '↓'} from ${escapeHtml(bond.prev)}`;
-      return `<div class="bond-row"><div class="bond-main"><strong>${escapeHtml(bond.name)}</strong><span>${value >= 101 ? '∞' : escapeHtml(value)}${previous}</span><span class="muted">${linked ? 'In scene' : 'Away'}</span><div class="timer-track"><i style="width:${Math.max(0, Math.min(100, value))}%"></i></div></div><div class="timer-actions"><button type="button" data-bond-adjust="${index}" data-delta="-1" ${savePending || value <= 0 ? 'disabled' : ''}>−1</button><button type="button" data-bond-adjust="${index}" data-delta="1" ${savePending || value >= 101 ? 'disabled' : ''}>+1</button></div></div>`;
+      const value = Number(bond.bond) || 0;
+      const key = normalizeBondName(bond.name);
+      const partyIdx = (state.party || []).findIndex((entity) => normalizeBondName(entity.name) === key);
+      const npcIdx = partyIdx === -1 ? (state.npcs || []).findIndex((entity) => normalizeBondName(entity.name) === key) : -1;
+      const jumpRef = partyIdx !== -1 ? partyIndex('party')(partyIdx) : npcIdx !== -1 ? partyIndex('npcs')(npcIdx) : null;
+      const label = value >= 101 ? '∞' : escapeHtml(value);
+      const color = value < 0 ? '#ff5252' : '#f06292';
+      const pct = value >= 101 ? 100 : Math.min(100, Math.abs(value));
+      const dot = jumpRef !== null
+        ? `<span title="In scene" style="color:#69f0ae">●</span>`
+        : `<span title="Away" style="color:#666">○</span>`;
+      const nameHtml = jumpRef !== null
+        ? `<span class="rpg-jump" data-jump="${escapeHtml(jumpRef)}" style="text-decoration:underline;text-decoration-color:#555">${escapeHtml(bond.name)}</span>`
+        : `<strong>${escapeHtml(bond.name)}</strong>`;
+      const previous = bond.prev === null || bond.prev === undefined || bond.prev === value ? '' : ` <span style="font-size:.85em;color:${value > bond.prev ? '#69f0ae' : '#ff5252'}">${value > bond.prev ? '▲' : '▼'}${Math.abs(value - bond.prev)}</span>`;
+      return `<div class="bond-row"><div class="bond-main"><span>${dot} ${nameHtml}</span><span style="color:${color}">${label}/100${previous}</span><div class="timer-track"><i style="width:${pct}%;background:${color}"></i></div></div><div class="timer-actions"><button type="button" data-bond-adjust="${index}" data-delta="-1" ${savePending || value <= 0 ? 'disabled' : ''}>−1</button><button type="button" data-bond-adjust="${index}" data-delta="1" ${savePending || value >= 101 ? 'disabled' : ''}>+1</button></div></div>`;
     }).join('');
   }
   function timersHtml() {
