@@ -1046,15 +1046,29 @@ export function setup(ctx) {
     // opening/closing), shift the widget's left edge the same amount in the opposite
     // direction to keep that right edge, and the rail itself, visually anchored in
     // place instead of sliding sideways by the popout's width.
+    //
+    // The two calls can't always go in the same order: most hosts clamp a widget to
+    // stay on screen, and they clamp against whatever size is already in effect at
+    // the moment of the call. Opening (growing) has to move first, while the box is
+    // still its old/small size, so the leftward move is judged against a box that's
+    // definitely not overflowing the right edge -- only then does the resize grow it
+    // back out to that same (already-valid) right edge. Closing (shrinking) has to
+    // resize first, while the box is still at its old/left position, so the shrink
+    // is judged against a box that's only getting smaller -- only then does the move
+    // slide the now-smaller box's left edge back right. Doing it the other way
+    // round risks the host clamping the still-oversized box's position against the
+    // *old* width mid-step, which silently eats part of the compensating move and
+    // leaves the rail drifted from where it was.
+    let shiftX = 0;
     if (skin === 'sao' && !minSize && lastSize) {
       const prevW = Number.parseInt(lastSize, 10);
-      if (Number.isFinite(prevW) && prevW !== w) {
-        const pos = widget.getPosition?.();
-        if (pos) widget.moveTo(pos.x + (prevW - w), pos.y);
-      }
+      if (Number.isFinite(prevW) && prevW !== w) shiftX = prevW - w;
     }
     lastSize = key;
-    widget.setSize(w, h);
+    const pos = shiftX ? widget.getPosition?.() : null;
+    if (shiftX < 0 && pos) { widget.moveTo(pos.x + shiftX, pos.y); widget.setSize(w, h); }
+    else if (shiftX > 0 && pos) { widget.setSize(w, h); widget.moveTo(pos.x + shiftX, pos.y); }
+    else widget.setSize(w, h);
   }
   const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fit()) : null;
   resizeObserver?.observe(root);
