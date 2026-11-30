@@ -208,6 +208,35 @@ export function fogNumberHtml(vm) {
   return roman ? `<div class="fog-num">— ${roman} —</div>` : '';
 }
 
+/** A simple analog clock face, for System/Fog's optional "Big slot: Clock" display mode
+ * (in place of the big character-name heading). Ported from the source extension's
+ * sysClockSvg() -- the plain clock variant, not its ornate hat-clock/pocket-watch skins. */
+export function sysClockSvg(clock) {
+  const m = String(clock || '').match(/(\d{1,2})\s*[:.h]\s*(\d{2})(?:\s*([ap])\.?\s*m\.?)?/i);
+  let h = 0, mi = 0;
+  const ok = Boolean(m);
+  if (m) {
+    h = Number(m[1]); mi = Math.min(59, Number(m[2]));
+    if (m[3]) { const pm = /p/i.test(m[3]); if (h === 12) h = 0; if (pm) h += 12; }
+  }
+  const ha = ((h % 12) + mi / 60) * 30, ma = mi * 6;
+  let ticks = '';
+  for (let i = 0; i < 12; i++) {
+    const major = i % 3 === 0;
+    ticks += `<line x1="50" y1="${major ? 9 : 11}" x2="50" y2="${major ? 17 : 15}" stroke="currentColor" stroke-width="${major ? 3 : 1.6}" stroke-linecap="round" transform="rotate(${i * 30} 50 50)"/>`;
+  }
+  const hand = '#f4fbff';
+  return `<svg viewBox="0 0 100 100" aria-label="${esc(ok ? `Time ${clock}` : 'Time unknown')}" role="img">
+    <circle cx="50" cy="50" r="47" style="fill:rgba(8,20,38,.6)" stroke="currentColor" stroke-width="2"/>
+    <circle cx="50" cy="50" r="41" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1"/>
+    ${ticks}
+    <text x="50" y="74" text-anchor="middle" font-size="11" letter-spacing="1" style="font-family:inherit; fill:#a9cbe8">${ok ? (h >= 12 ? 'PM' : 'AM') : '?'}</text>
+    ${ok ? `<line x1="50" y1="53" x2="50" y2="28" style="stroke:${hand}" stroke-width="4.5" stroke-linecap="round" transform="rotate(${ha.toFixed(1)} 50 50)"/>
+    <line x1="50" y1="56" x2="50" y2="16" style="stroke:${hand}" stroke-width="2.6" stroke-linecap="round" transform="rotate(${ma} 50 50)"/>` : ''}
+    <circle cx="50" cy="50" r="3.6" style="fill:${hand}"/>
+  </svg>`;
+}
+
 export const PANEL_CSS = `
 .rpg-hud { --hud-accent:#C0A040; --hud-bg:rgba(10,10,15,.95); --hud-border:#C0A040; --hud-text:#E0E0E0; --hud-muted:#aaa; --hud-line:#333; --hud-hp:#d32f2f; --hud-mp:#1976d2; --hud-btn:#333; --hud-btn-border:#777;
   position:relative; box-sizing:border-box; width:100%; color:var(--hud-text); background:var(--hud-bg); border:2px solid var(--hud-border); padding:10px 10px 46px; font:.9em/1.4 'Courier New',Courier,monospace; box-shadow:0 0 10px #000; overflow:hidden; text-align:left; }
@@ -301,6 +330,17 @@ export const PANEL_CSS = `
 .rpg-hud[data-skin=system] .hud-tab.on { background:rgba(90,170,255,.16); color:#fff; border-color:var(--hud-accent); text-shadow:0 0 6px var(--sg); box-shadow:inset 0 0 6px var(--sg); font-weight:normal; }
 .rpg-hud[data-skin=system] .hud-body { background:rgba(4,12,24,.55); border-color:rgba(143,208,255,.22); }
 .rpg-hud[data-skin=system] .hud-head { cursor:grab; }
+/* plain angle-bracket corner marks, System only -- Fog replaces these with its own
+   hand-traced corner flourish (further down, on ::before/::after too). */
+.rpg-hud[data-skin=system]::before, .rpg-hud[data-skin=system]::after { content:""; position:absolute; width:14px; height:14px; pointer-events:none;
+  border:0 solid var(--hud-accent); filter:drop-shadow(0 0 3px var(--sg)); z-index:1; }
+.rpg-hud[data-skin=system]::before { top:5px; left:5px; border-top-width:2px; border-left-width:2px; }
+.rpg-hud[data-skin=system]::after { bottom:5px; right:5px; border-bottom-width:2px; border-right-width:2px; }
+.rpg-hud[data-skin=system] .sys-hero.clock, .rpg-hud[data-skin=fog] .sys-hero.clock { display:flex; align-items:center; gap:12px; text-align:left; }
+.rpg-hud[data-skin=system] .sys-clock, .rpg-hud[data-skin=fog] .sys-clock { flex:0 0 auto; width:64px; height:64px; color:var(--hud-accent); filter:drop-shadow(0 0 4px var(--sg)); }
+.rpg-hud[data-skin=system] .sys-clock svg, .rpg-hud[data-skin=fog] .sys-clock svg { display:block; width:100%; height:100%; }
+.rpg-hud[data-skin=system] .sys-hero.clock .sys-info, .rpg-hud[data-skin=fog] .sys-hero.clock .sys-info { flex:1; min-width:0; }
+.rpg-hud[data-skin=system] .sys-info .v select.sys-nameval, .rpg-hud[data-skin=fog] .sys-info .v select.sys-nameval { background:transparent; border:0; padding:0; color:inherit; font:inherit; font-weight:inherit; cursor:pointer; }
 .rpg-hud[data-skin=system] .hud-tabs { border-color:rgba(143,208,255,.35); }
 .rpg-hud[data-skin=system] section { border-color:rgba(143,208,255,.3); border-left:2px solid var(--hud-accent); }
 .rpg-hud[data-skin=system] .hud-info, .rpg-hud[data-skin=system] .hud-stats { background:rgba(90,170,255,.06); border:1px solid rgba(143,208,255,.22); border-radius:0; }
@@ -519,15 +559,22 @@ export function headHtml(vm) {
 
 export function topHtml(vm) {
   if (vm.skin === 'system' || vm.skin === 'fog') {
-    const rows = [['LOCATION', esc(vm.location || 'Unknown'), '']];
+    const clockMode = vm.bigSlot === 'clock';
     const t = vm.time || {};
+    const rows = [];
+    if (clockMode) rows.push(['NAME', `<select id="hud-char" class="sys-nameval" title="Switch character">${vm.charOptions}</select>`, '']);
+    rows.push(['LOCATION', esc(vm.location || 'Unknown'), '']);
     rows.push(['TIME', `${vm.weekday ? `${esc(vm.weekday)}, ` : ''}${esc(t.month ?? '???')} ${esc(t.day ?? '')}${t.year ? `, ${esc(t.year)}` : ''} · ${esc(t.clock || '??:??')}`, '']);
     if (t.weather && !/^unknown$/i.test(String(t.weather))) rows.push(['WEATHER', esc(t.weather), '']);
     if (vm.combat?.active) rows.push(['COMBAT', `Round ${esc(vm.combat.round ?? 1)}`, 'bad']);
     rows.push(['CONDITION', vm.status.length ? vm.status.map(esc).join(', ') : 'Healthy', vm.status.length ? 'bad' : 'ok']);
+    const info = `<div class="sys-info">${rows.map(([k, v, c]) => `<span class="k">${k}:</span><span class="v ${c}">${v}</span>`).join('')}</div>`;
+    const hero = clockMode
+      ? `<div class="sys-hero clock"><div class="sys-clock">${sysClockSvg(t.clock)}</div>${info}</div>`
+      : `<div class="sys-hero name"><div class="sys-big"><select id="hud-char" title="Switch character">${vm.charOptions}</select></div><div class="sys-rule"></div>${info}</div>`;
     return `${headHtml(vm)}
       ${fogNumberHtml(vm)}
-      <div class="sys-hero"><div class="sys-big"><select id="hud-char" title="Switch character">${vm.charOptions}</select></div><div class="sys-rule"></div><div class="sys-info">${rows.map(([k, v, c]) => `<span class="k">${k}:</span><span class="v ${c}">${v}</span>`).join('')}</div></div>
+      ${hero}
       ${sysPanelsHtml(vm)}`;
   }
   return `${headHtml(vm)}

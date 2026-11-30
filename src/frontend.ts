@@ -190,6 +190,7 @@ export function setup(ctx) {
   let theme = 'classic';
   let compact = false;
   let showFloatWidget = false;
+  let sysBigSlot = 'name'; // System/Fog: the big slot shows the character name, or an analog clock
   let blockedBonds = [];
   let editing = false;
   let rawEditing = false;
@@ -212,7 +213,8 @@ export function setup(ctx) {
   function settingsControls() {
     const skin = normalizeSkin(theme);
     const emblemButton = skin !== 'classic' ? `<div class="rpg-actions"><button type="button" data-emblem-open>Background images…</button></div>` : '';
-    return `<section><h3>HUD preferences</h3><div class="rpg-grid"><label class="rpg-field"><span>Visual style</span><select data-hud-theme>${SKINS.map(([value, label]) => `<option value="${value}" ${normalizeSkin(theme) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label><input type="checkbox" data-compact ${compact ? 'checked' : ''}> Compact layout</label></div><label><input type="checkbox" data-inject ${autoInject ? 'checked' : ''}> Add RPG state to generation prompt</label>${emblemButton}<p class="muted">Preferences are saved to your Lumiverse user storage. State is read from the latest assistant message containing &lt;rpg_state&gt;.</p><div class="rpg-actions"><button type="button" data-export-settings>Export settings</button><button type="button" data-import-settings>Import settings</button><button type="button" data-reset-settings>Reset preferences</button><button type="button" data-reset-layout>Reset panel size &amp; position</button></div><label class="rpg-field"><span>Transfer code</span><textarea data-settings-code rows="3" spellcheck="false" placeholder="Paste an RPGHUD-1 transfer code here"></textarea></label>${blockedBonds.length ? `<details><summary>Ignored historical bonds (${blockedBonds.length})</summary><ul>${blockedBonds.map((name, index) => `<li>${escapeHtml(name)} <button type="button" data-unblock-bond="${index}" ${!state?.chatId ? 'disabled' : ''}>Unblock</button></li>`).join('')}</ul></details>` : ''}</section>`;
+    const bigSlotField = skin !== 'classic' ? `<label class="rpg-field"><span>Big slot</span><select data-sys-bigslot><option value="name" ${sysBigSlot === 'clock' ? '' : 'selected'}>Character name</option><option value="clock" ${sysBigSlot === 'clock' ? 'selected' : ''}>Analog clock</option></select></label>` : '';
+    return `<section><h3>HUD preferences</h3><div class="rpg-grid"><label class="rpg-field"><span>Visual style</span><select data-hud-theme>${SKINS.map(([value, label]) => `<option value="${value}" ${normalizeSkin(theme) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label><input type="checkbox" data-compact ${compact ? 'checked' : ''}> Compact layout</label>${bigSlotField}</div><label><input type="checkbox" data-inject ${autoInject ? 'checked' : ''}> Add RPG state to generation prompt</label>${emblemButton}<p class="muted">Preferences are saved to your Lumiverse user storage. State is read from the latest assistant message containing &lt;rpg_state&gt;.</p><div class="rpg-actions"><button type="button" data-export-settings>Export settings</button><button type="button" data-import-settings>Import settings</button><button type="button" data-reset-settings>Reset preferences</button><button type="button" data-reset-layout>Reset panel size &amp; position</button></div><label class="rpg-field"><span>Transfer code</span><textarea data-settings-code rows="3" spellcheck="false" placeholder="Paste an RPGHUD-1 transfer code here"></textarea></label>${blockedBonds.length ? `<details><summary>Ignored historical bonds (${blockedBonds.length})</summary><ul>${blockedBonds.map((name, index) => `<li>${escapeHtml(name)} <button type="button" data-unblock-bond="${index}" ${!state?.chatId ? 'disabled' : ''}>Unblock</button></li>`).join('')}</ul></details>` : ''}</section>`;
   }
 
   const textLines = (value) => (value ?? []).map((item) => typeof item === 'object' ? item.name ?? '' : item).join('\n');
@@ -631,7 +633,7 @@ export function setup(ctx) {
       meters: ent.meters || [], stats: ent.stats || {}, status: (ent.status_effects || []).filter(Boolean),
       coin: ent.dankcoin ?? state.dankcoin ?? 0,
       time, weekday: weekdayOf(time), weatherEmoji: weatherEmoji(time.weather), location: state.location, combat: state.combat,
-      charOptions: charOptions(skin),
+      charOptions: charOptions(skin), bigSlot: sysBigSlot,
       indicatorColor: ok ? '#69f0ae' : '#ffb300', indicatorTitle: ok ? 'Latest RPG block parsed cleanly. Click to rescan.' : `${diagnostics.length} pipe problem(s) in the latest block. Click to rescan.`,
     };
   }
@@ -1126,6 +1128,11 @@ export function setup(ctx) {
       ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget });
     });
     root.querySelector('[data-emblem-open]')?.addEventListener('click', () => { overlay = null; emblemEditOpen = true; render(); });
+    root.querySelector('[data-sys-bigslot]')?.addEventListener('change', (event) => {
+      sysBigSlot = event.currentTarget.value === 'clock' ? 'clock' : 'name';
+      render();
+      ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget, sysBigSlot });
+    });
     root.querySelector('[data-float-widget]')?.addEventListener('change', (event) => {
       showFloatWidget = event.currentTarget.checked;
       render();
@@ -1154,10 +1161,10 @@ export function setup(ctx) {
       }
     });
     root.querySelector('[data-reset-settings]')?.addEventListener('click', () => {
-      theme = 'classic'; compact = false; autoInject = false; showFloatWidget = false;
+      theme = 'classic'; compact = false; autoInject = false; showFloatWidget = false; sysBigSlot = 'name';
       notice = 'HUD preferences reset to defaults.';
       render();
-      ctx.sendToBackend({ type: 'set_preferences', theme, compact, autoInject, showFloatWidget });
+      ctx.sendToBackend({ type: 'set_preferences', theme, compact, autoInject, showFloatWidget, sysBigSlot });
     });
     root.querySelectorAll('[data-unblock-bond]').forEach((button) => button.addEventListener('click', () => {
       const name = blockedBonds[Number(button.dataset.unblockBond)];
@@ -1173,7 +1180,7 @@ export function setup(ctx) {
 
   const unsubBackend = ctx.onBackendMessage((payload) => {
     if (payload?.type === 'state') { state = payload.state ? { ...payload.state, chatId: payload.chatId, messageId: payload.messageId } : null; rawBlock = payload.rawBlock || null; diagnostics = payload.diagnostics || []; listChanges = payload.changes || []; changeKey = payload.changeKey || null; truncatedBlock = Boolean(payload.truncated); scanDebug = payload.found ? null : { ...(payload.scanDebug || {}), chatId: payload.chatId, messageCount: payload.messageCount }; error = payload.found ? '' : 'No RPG state block found in this chat.'; editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; pendingManualChanges = null; savePending = false; weekdayPending = false; restoringDescription = null; confirmAction = null; notice = ''; render(); }
-    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); emblemLayersSetting = payload.settings?.emblemLayers && typeof payload.settings.emblemLayers === 'object' ? payload.settings.emblemLayers : emblemLayersSetting; if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
+    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); sysBigSlot = payload.settings?.sysBigSlot === 'clock' ? 'clock' : 'name'; emblemLayersSetting = payload.settings?.emblemLayers && typeof payload.settings.emblemLayers === 'object' ? payload.settings.emblemLayers : emblemLayersSetting; if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
     if (payload?.type === 'saved') { editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; savePending = false; notice = 'State saved to the latest assistant message.'; render(); }
     if (payload?.type === 'history_cleanup_available') { pendingCleanup = { chatId: payload.chatId, bonds: payload.bonds || [], timers: payload.timers || [] }; confirmCleanup = false; cleanupPending = false; render(); }
     if (payload?.type === 'history_scrubbed') { pendingCleanup = null; confirmCleanup = false; cleanupPending = false; notice = `Cleaned ${payload.changed || 0} earlier message(s) and swipe(s).`; render(); }

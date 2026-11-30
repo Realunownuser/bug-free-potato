@@ -411,6 +411,7 @@ export function setup() {
       if (typeof payload.compact === 'boolean') settings.compact = payload.compact;
       if (typeof payload.autoInject === 'boolean') settings.autoInject = payload.autoInject;
       if (typeof payload.showFloatWidget === 'boolean') settings.showFloatWidget = payload.showFloatWidget;
+      if (['name', 'clock'].includes(payload.sysBigSlot)) settings.sysBigSlot = payload.sysBigSlot;
       await spindle.userStorage.setJson('settings.json', settings, userId ? { userId } : {});
       spindle.sendToFrontend({ type: 'settings', settings }, userId);
     }
