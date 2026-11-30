@@ -59,17 +59,43 @@ function bar(label, current, maximum) {
 function listBlock(title, values) {
   return `<section><h3>${escapeHtml(title)}</h3>${values?.length ? `<ul>${values.map((value) => `<li>${escapeHtml(value)}</li>`).join('')}</ul>` : '<span class="muted">None</span>'}</section>`;
 }
+const TIMER_KIND_STYLE = {
+  DOOM: { color: '#ff5252', icon: '☠️', zero: 'TRIGGERED' },
+  EVENT: { color: '#ce93d8', icon: '📅', zero: 'NOW' },
+  DEBUFF: { color: '#ff9800', icon: '⚠️', zero: 'ENDED' },
+  BUFF: { color: '#69f0ae', icon: '✨', zero: 'ENDED' },
+  CD: { color: '#90caf9', icon: '⏳', zero: 'READY' },
+};
+const TIMER_KIND_RANK = { DOOM: 0, EVENT: 1, DEBUFF: 2, BUFF: 3, CD: 4 };
+const TIMER_PERSISTENT_KINDS = ['EVENT', 'DOOM'];
+function timerKindStyle(kind) {
+  return TIMER_KIND_STYLE[String(kind || 'CD').toUpperCase()] || TIMER_KIND_STYLE.CD;
+}
 function timerInfo(timer, worldTime) {
+  const kind = String(timer.kind || 'CD').toUpperCase();
+  const zero = timerKindStyle(kind).zero;
   const value = String(timer.value ?? '').trim();
-  const charges = value.match(/^(\d+)\s*\/\s*(\d+)\s*(x|×|uses?|charges?)?$/i);
+  // Charges count uses, not time, and (matching the original's TIMER_CHARGE_RE)
+  // is only recognized with an explicit x/uses/charges suffix -- a bare "3/5"
+  // with no suffix is a turn-count fraction, handled below.
+  const charges = value.match(/^(-?\d+)(?:\s*\/\s*(\d+))?\s*(x|×|uses?|charges?)$/i);
   if (charges) {
-    const current = Number(charges[1]), total = Number(charges[2]);
-    return { mode: 'charges', current, total, suffix: charges[3] || '', label: `${current}/${total}${charges[3] ? ` ${charges[3]}` : ''}`, pct: total > 0 ? Math.max(0, Math.min(100, current / total * 100)) : 0 };
+    const current = Number(charges[1]), total = charges[2] ? Number(charges[2]) : null;
+    const done = current <= 0;
+    return { kind, mode: 'charges', current, total, done, suffix: charges[3] || '', label: done ? zero : `${current}${total !== null ? `/${total}` : ''}${charges[3] ? ` ${charges[3]}` : ''}`, pct: total ? Math.max(0, Math.min(100, current / total * 100)) : null, sortKey: done ? Infinity : 0.5 + current };
   }
-  const fraction = value.match(/^(\d+)\s*\/\s*(\d+)$/);
-  if (fraction) return { mode: 'turns', current: Number(fraction[1]), total: Number(fraction[2]), label: `${fraction[1]}/${fraction[2]} turns`, pct: Number(fraction[2]) > 0 ? Math.max(0, Math.min(100, Number(fraction[1]) / Number(fraction[2]) * 100)) : 0 };
-  const number = value.match(/^(\d+)\s*(turns?|rounds?)?$/i);
-  if (number) return { mode: 'turns', current: Number(number[1]), label: `${number[1]} ${number[2] || 'turns'}`, pct: null };
+  const fraction = value.match(/^(-?\d+)\s*\/\s*(\d+)$/);
+  if (fraction) {
+    const current = Number(fraction[1]), total = Number(fraction[2]);
+    const done = current <= 0;
+    return { kind, mode: 'turns', current, total, done, label: done ? zero : `${current}/${total} turns`, pct: total > 0 ? Math.max(0, Math.min(100, current / total * 100)) : 0, sortKey: done ? Infinity : current };
+  }
+  const number = value.match(/^(-?\d+)\s*(turns?|rounds?)?$/i);
+  if (number) {
+    const current = Number(number[1]);
+    const done = current <= 0;
+    return { kind, mode: 'turns', current, done, label: done ? zero : `${current} ${number[2] || 'turns'}`, pct: null, sortKey: done ? Infinity : current };
+  }
   const date = value.match(/^(?:(?:sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?\s*,?\s+)?([a-z]{3,9})\s+(\d{1,2})(?:\s+(\d{1,4}))?(?:\s*,?\s+(\d{1,2}:\d{2}))?$/i);
   const clockOnly = value.match(/^(\d{1,2}):(\d{2})$/);
   if (date || clockOnly) {
@@ -87,10 +113,11 @@ function timerInfo(timer, worldTime) {
     if (date && !date[3] && then <= now) then = minuteAt(date[1], date[2], Number(worldTime.year || 2055) + 1, date[4]);
     if (then !== null) {
       const remaining = Math.max(0, then - now), days = Math.floor(remaining / 1440), hours = Math.floor(remaining % 1440 / 60), minutes = remaining % 60;
-      return { label: days ? `${days}d ${hours}h remaining` : hours ? `${hours}h ${minutes}m remaining` : `${minutes}m remaining` };
+      const done = remaining <= 0;
+      return { kind, mode: 'time', done, pct: null, label: done ? zero : days ? `${days}d ${hours}h remaining` : hours ? `${hours}h ${minutes}m remaining` : `${minutes}m remaining`, sortKey: done ? Infinity : remaining / 60 };
     }
   }
-  return { label: value || 'No value' };
+  return { kind, mode: 'raw', done: false, pct: null, label: value || 'No value', sortKey: Infinity };
 }
 function manualEditChanges(before, after) {
   const changes = [];
@@ -809,11 +836,17 @@ export function setup(ctx) {
   function timersHtml() {
     const time = state.world_time || {};
     const advance = `<div class="rpg-actions" style="margin:0 0 6px"><button type="button" data-advance-time="60" ${savePending ? 'disabled' : ''}>+1 hour</button><button type="button" data-advance-time="1440" ${savePending ? 'disabled' : ''}>+1 day</button><button type="button" data-advance-turn ${savePending || !(state.timers || []).some((timer) => timerInfo(timer, time).mode === 'turns' && timerInfo(timer, time).current > 0) ? 'disabled' : ''}>Advance turn</button></div>`;
-    const rows = state.timers?.length ? state.timers.map((timer, index) => {
-      const info = timerInfo(timer, time);
-      const controls = info.mode === 'charges' ? `<button type="button" data-timer-adjust="${index}" data-delta="-1" ${savePending || info.current <= 0 ? 'disabled' : ''}>Spend</button><button type="button" data-timer-adjust="${index}" data-delta="1" ${savePending || info.current >= info.total ? 'disabled' : ''}>Restore</button>` : info.mode === 'turns' ? `<button type="button" data-timer-adjust="${index}" data-delta="-1" ${savePending || info.current <= 0 ? 'disabled' : ''}>−1</button><button type="button" data-timer-adjust="${index}" data-delta="1" ${savePending ? 'disabled' : ''}>+1</button>` : '';
+    const rows = state.timers?.length ? state.timers.map((timer, index) => ({ timer, index, info: timerInfo(timer, time) }))
+      .sort((a, b) => {
+        const ka = TIMER_KIND_RANK[a.info.kind] ?? 9, kb = TIMER_KIND_RANK[b.info.kind] ?? 9;
+        return ka !== kb ? ka - kb : (a.info.sortKey ?? Infinity) - (b.info.sortKey ?? Infinity);
+      })
+      .map(({ timer, index, info }) => {
+      const style = timerKindStyle(info.kind);
+      const dim = info.done && !TIMER_PERSISTENT_KINDS.includes(info.kind) ? 'opacity:.55' : '';
+      const controls = info.mode === 'charges' ? `<button type="button" data-timer-adjust="${index}" data-delta="-1" ${savePending || info.current <= 0 ? 'disabled' : ''}>Spend</button><button type="button" data-timer-adjust="${index}" data-delta="1" ${savePending || (info.total !== null && info.current >= info.total) ? 'disabled' : ''}>Restore</button>` : info.mode === 'turns' ? `<button type="button" data-timer-adjust="${index}" data-delta="-1" ${savePending || info.current <= 0 ? 'disabled' : ''}>−1</button><button type="button" data-timer-adjust="${index}" data-delta="1" ${savePending ? 'disabled' : ''}>+1</button>` : '';
       const actions = `<div class="timer-actions">${controls}<button type="button" data-timer-remove="${index}" ${savePending ? 'disabled' : ''}>Remove</button></div>`;
-      return `<div class="timer-row"><div><strong>${escapeHtml(timer.owner ? `${timer.owner}/` : '')}${escapeHtml(timer.name)}</strong><div class="timer-meta"><span>${escapeHtml(info.label)}</span><span class="rpg-pill">${escapeHtml(timer.kind || 'CD')}</span>${timer.kept ? '<span class="muted">carried forward</span>' : ''}${timer.repaired ? '<span class="muted">auto-ticked</span>' : ''}</div></div>${actions}${info.pct !== undefined ? `<div class="timer-track"><i style="width:${info.pct}%"></i></div>` : ''}</div>`;
+      return `<div class="timer-row" style="${dim}"><div><strong>${style.icon} ${escapeHtml(timer.owner ? `${timer.owner}/` : '')}${escapeHtml(timer.name)}</strong><div class="timer-meta"><span style="color:${style.color}">${escapeHtml(info.label)}</span><span class="rpg-pill" style="border-color:${style.color};color:${style.color}">${escapeHtml(timer.kind || 'CD')}</span>${timer.kept ? '<span class="muted">carried forward</span>' : ''}${timer.repaired ? '<span class="muted">auto-ticked</span>' : ''}</div></div>${actions}${info.pct !== null && info.pct !== undefined ? `<div class="timer-track"><i style="width:${info.pct}%;background:${style.color}"></i></div>` : ''}</div>`;
     }).join('') : '<div class="empty">No timers</div>';
     const add = `<div class="status-actions"><label class="status-add"><input type="text" data-new-timer placeholder="Name:Value:KIND or Owner/Name:Value:KIND" ${savePending ? 'disabled' : ''}><button type="button" data-timer-add ${savePending ? 'disabled' : ''}>Add</button></label></div>`;
     return advance + rows + add;
