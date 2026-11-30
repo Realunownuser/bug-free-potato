@@ -486,6 +486,18 @@ export function setup() {
         spindle.sendToFrontend({ type: 'settings', settings }, userId);
       }
     }
+    if (payload.type === 'set_sao_pos') {
+      // Saved positions for the SAO skin's three independently-draggable pieces
+      // (vitals card, clock, and the console/tabbed panel), keyed like emblemLayers.
+      if (['vitals', 'clock', 'console'].includes(payload.piece) && Array.isArray(payload.pos) && payload.pos.length === 2) {
+        const x = Number(payload.pos[0]), y = Number(payload.pos[1]);
+        if (Number.isFinite(x) && Number.isFinite(y)) {
+          settings.saoPos = { ...(settings.saoPos || {}), [payload.piece]: [x, y] };
+          await spindle.userStorage.setJson('settings.json', settings, userId ? { userId } : {});
+          spindle.sendToFrontend({ type: 'settings', settings }, userId);
+        }
+      }
+    }
     if (payload.type === 'unblock_bond') {
       try {
         const chatId = payload.chatId || await activeChatId(userId);

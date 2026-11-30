@@ -10,8 +10,8 @@ export const TABS = [
   ['passives', 'Passive'], ['mastery', 'Mastery'], ['quests', 'Quest'], ['env', 'Environment'], ['log', 'Log'], ['lore', 'Lore'], ['notes', 'Notes'],
 ];
 
-export const SKINS = [['classic', 'Classic panel'], ['system', 'System window'], ['fog', 'Gray Fog']];
-export const normalizeSkin = (value) => (['classic', 'system', 'fog'].includes(value) ? value : 'classic');
+export const SKINS = [['classic', 'Classic panel'], ['system', 'System window'], ['fog', 'Gray Fog'], ['sao', 'SAO overlay']];
+export const normalizeSkin = (value) => (['classic', 'system', 'fog', 'sao'].includes(value) ? value : 'classic');
 
 // ---- Gray Fog decoration: a handful of small inline SVGs standing in for the
 // original's hand-traced corner flourishes, star scatter and woven sigil. Kept
@@ -235,6 +235,28 @@ export function sysClockSvg(clock) {
     <line x1="50" y1="56" x2="50" y2="16" style="stroke:${hand}" stroke-width="2.6" stroke-linecap="round" transform="rotate(${ma} 50 50)"/>` : ''}
     <circle cx="50" cy="50" r="3.6" style="fill:${hand}"/>
   </svg>`;
+}
+
+/** SAO overlay skin -- v1 scope: the blue-glass visual language plus three
+ * independently-draggable pieces (vitals card, clock, and the console -- the
+ * existing tabbed panel, reused unchanged). No alternate bar styles, custom
+ * webfonts, or bar-tween animation yet; those were explicitly deferred. */
+export function saoVitalsHtml(vm, state) {
+  const name = esc(vm.ent?.name || state?.name || 'Unknown');
+  const noJump = () => '';
+  const party = miniUnits(state?.party || [], { title: 'PARTY', cls: 'party', emptyText: 'No party members', indexOf: noJump });
+  const npcs = miniUnits(state?.npcs || [], { title: 'NPCS', cls: 'npc', emptyText: 'No NPCs present', indexOf: noJump });
+  const foes = vm.combat?.active ? hostiles(state?.enemies || [], noJump) : '';
+  return `<div class="sao-vitals" data-drag>
+    <div class="sao-name">${name}</div>
+    <div class="sao-bars">${barsHtml(vm)}</div>
+    <div class="sao-roster">${party}${npcs}</div>
+    ${foes}
+  </div>`;
+}
+
+export function saoClockHtml(vm) {
+  return `<div class="sao-clock" data-drag><div class="sao-clock-face">${sysClockSvg(vm.time?.clock)}</div><div class="sao-clock-date">${esc(vm.weekday ? `${vm.weekday}, ` : '')}${esc(vm.time?.month ?? '')} ${esc(vm.time?.day ?? '')}</div></div>`;
 }
 
 export const PANEL_CSS = `
@@ -495,6 +517,37 @@ export const PANEL_CSS = `
 .hud-orb .fog-star-svg { width:26px; height:26px; overflow:visible; animation:hudFogSpin 14s linear infinite; }
 @keyframes hudFogSpin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .hud-orb .fog-star-svg { animation:none; } }
+
+/* ---- SAO overlay skin ---- */
+.rpg-hud[data-skin=sao] { background:rgba(6,14,26,.88); border:1px solid rgba(110,190,255,.45); box-shadow:0 0 0 1px rgba(110,190,255,.15), 0 0 22px rgba(60,140,220,.25), inset 0 0 18px rgba(60,140,220,.08); color:#dff1ff; font-family:'Segoe UI',system-ui,sans-serif; }
+.rpg-hud[data-skin=sao] .hud-head { background:linear-gradient(180deg,rgba(40,90,150,.35),rgba(10,20,36,.2)); border-bottom:1px solid rgba(110,190,255,.35); }
+.rpg-hud[data-skin=sao] .hud-tabs { background:rgba(8,18,32,.6); border-bottom:1px solid rgba(110,190,255,.25); }
+.rpg-hud[data-skin=sao] .hud-tab { color:#8fc3ea; border-radius:14px; margin:3px 2px; }
+.rpg-hud[data-skin=sao] .hud-tab.on { background:rgba(110,190,255,.18); color:#eaf7ff; box-shadow:0 0 8px rgba(110,190,255,.4); }
+.rpg-hud[data-skin=sao] .hud-bar { background:rgba(10,20,36,.7); border:1px solid rgba(110,190,255,.3); border-radius:3px; height:9px; }
+.rpg-hud[data-skin=sao] .hud-bar i { background:linear-gradient(90deg,#3fd0ff,#8fe9c8); box-shadow:0 0 6px rgba(80,220,255,.6); }
+.rpg-hud[data-skin=sao] .hud-bar.hp i { background:linear-gradient(90deg,#4ad17a,#8fe9c8); }
+.rpg-hud[data-skin=sao] .hud-bar.mp i { background:linear-gradient(90deg,#3fa8ff,#8fd0ff); }
+.rpg-hud[data-skin=sao] .hud-unit, .rpg-hud[data-skin=sao] .hud-foes { border-color:rgba(110,190,255,.2); }
+.rpg-hud[data-skin=sao] .hud-sec { color:#8fc3ea; letter-spacing:.08em; text-transform:uppercase; font-size:.8em; }
+
+/* No position:fixed here -- each lives inside its own host-positioned float-widget root
+ * already (see saoPieceWidget in frontend.ts), so this just fills that root's content box. */
+.sao-vitals, .sao-clock { width:100%; height:100%; box-sizing:border-box; background:rgba(6,14,26,.88); border:1px solid rgba(110,190,255,.45); box-shadow:0 0 0 1px rgba(110,190,255,.15), 0 0 18px rgba(60,140,220,.25), inset 0 0 14px rgba(60,140,220,.08); border-radius:8px; color:#dff1ff; font-family:'Segoe UI',system-ui,sans-serif; padding:10px 12px; cursor:grab; user-select:none; overflow:auto; }
+.sao-vitals:active, .sao-clock:active { cursor:grabbing; }
+.sao-vitals .sao-name { font-weight:700; letter-spacing:.04em; color:#eaf7ff; margin-bottom:6px; text-shadow:0 0 8px rgba(110,190,255,.5); }
+.sao-vitals .hud-bar { background:rgba(10,20,36,.7); border:1px solid rgba(110,190,255,.3); border-radius:3px; height:9px; margin:2px 0 6px; }
+.sao-vitals .hud-bar i { background:linear-gradient(90deg,#3fd0ff,#8fe9c8); box-shadow:0 0 6px rgba(80,220,255,.6); }
+.sao-vitals .hud-bar.hp i { background:linear-gradient(90deg,#4ad17a,#8fe9c8); }
+.sao-vitals .hud-bar.mp i { background:linear-gradient(90deg,#3fa8ff,#8fd0ff); }
+.sao-vitals .hud-line { display:flex; justify-content:space-between; font-size:.86em; color:#bcd9ee; }
+.sao-vitals .hud-sec { color:#8fc3ea; letter-spacing:.08em; text-transform:uppercase; font-size:.78em; margin:8px 0 3px; }
+.sao-vitals .hud-unit { font-size:.86em; margin-bottom:4px; }
+.sao-vitals .empty { font-size:.82em; opacity:.6; }
+.sao-clock { width:116px; text-align:center; padding:8px; }
+.sao-clock-face { width:72px; height:72px; margin:0 auto; color:#8fd0ff; filter:drop-shadow(0 0 5px rgba(110,190,255,.5)); }
+.sao-clock-face svg { width:100%; height:100%; }
+.sao-clock-date { margin-top:4px; font-size:.78em; color:#8fc3ea; letter-spacing:.04em; }
 `;
 
 export function pct(curr, max) {

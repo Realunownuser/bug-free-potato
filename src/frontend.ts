@@ -2,7 +2,7 @@ import { advanceWorldTime, buildPipeString, defaultRpgState, normalizeBondName, 
 import { setupNotes } from './notes.js';
 import { setupLore } from './lore.js';
 import { setupLog } from './log.js';
-import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct, fogStarGlyph, sysIcon, emblemLayersHtml, emblemBackground, emblemEditorHtml, EMBLEM_SHAPES, EMBLEM_SLIDERS, EMBLEM_LAYER_DEFAULT, EMBLEM_BUILTIN_DEFAULT, EMBLEM_MAX } from './panel';
+import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct, fogStarGlyph, sysIcon, emblemLayersHtml, emblemBackground, emblemEditorHtml, EMBLEM_SHAPES, EMBLEM_SLIDERS, EMBLEM_LAYER_DEFAULT, EMBLEM_BUILTIN_DEFAULT, EMBLEM_MAX, saoVitalsHtml, saoClockHtml } from './panel';
 
 /** The minimized widget's size, per skin: a narrow edge-tab shape for Classic/System
  * (matching the original's docked tab), a round orb only for Gray Fog (matching
@@ -158,6 +158,80 @@ export function setup(ctx) {
   const root = document.createElement('div');
   root.className = 'rpg-hud';
   (widget ? widget.root : tab.root).replaceChildren(root);
+
+  // ---- SAO skin: two extra satellite widgets (vitals card, clock), freely draggable and
+  // independently positioned via the host's own float-widget drag/position machinery -- the
+  // same `widget` above (the tabbed panel) doubles as the third piece ("console"). Created
+  // lazily the first time the skin becomes 'sao', torn down when it stops being 'sao'. ----
+  let saoVitalsWidget = null, saoClockWidget = null, saoVitalsRoot = null, saoClockRoot = null;
+  let saoDragUnsubs = [];
+  function saoDefaultPos(piece) {
+    // Vitals docks top-left; clock sits just to its right rather than off at the console's own
+    // default spot (window width - 320ish), which on a narrow window would otherwise overlap it.
+    if (piece === 'vitals') return [16, 50];
+    if (piece === 'clock') return [250, 50];
+    return [16, 50];
+  }
+  function destroySaoWidgets() {
+    saoDragUnsubs.forEach((unsubscribe) => { try { unsubscribe?.(); } catch { /* ignore */ } });
+    saoDragUnsubs = [];
+    try { saoVitalsWidget?.destroy(); } catch { /* ignore */ }
+    try { saoClockWidget?.destroy(); } catch { /* ignore */ }
+    saoVitalsWidget = null; saoClockWidget = null; saoVitalsRoot = null; saoClockRoot = null;
+  }
+  // Only live, final-position snapping: the host's float-widget API reports a drag's result
+  // once it's done (onDragEnd), not continuously while it's in progress, so -- unlike the
+  // original's live ghost-guide lines -- this nudges the dropped piece into alignment with
+  // the other two pieces' edges/centres and the viewport edges, rather than showing guides
+  // as you drag.
+  function saoSnapOnRelease(piece, pos, size) {
+    const SNAP = 14;
+    const rects = [];
+    const consolePos = widget?.getPosition?.();
+    if (consolePos) {
+      const minSize = layout.minimized ? minimizedSize(normalizeSkin(theme)) : null;
+      rects.push({ x: consolePos.x, y: consolePos.y, w: minSize ? minSize.w : layout.w, h: minSize ? minSize.h : (root.offsetHeight || 300) });
+    }
+    for (const [key, handle, el] of [['vitals', saoVitalsWidget, saoVitalsRoot], ['clock', saoClockWidget, saoClockRoot]]) {
+      if (key === piece || !handle || !el) continue;
+      const p = handle.getPosition?.();
+      if (p) rects.push({ x: p.x, y: p.y, w: el.offsetWidth || 0, h: el.offsetHeight || 0 });
+    }
+    const xs = [0, window.innerWidth], ys = [0, window.innerHeight];
+    for (const r of rects) { xs.push(r.x, r.x + r.w); ys.push(r.y, r.y + r.h); }
+    const nearest = (value, targets) => targets.reduce((best, t) => { const d = Math.abs(value - t); return d <= SNAP && (!best || d < best.d) ? { d, t } : best; }, null);
+    let { x, y } = pos;
+    const leftHit = nearest(x, xs), rightHit = nearest(x + size.w, xs);
+    if (leftHit) x = leftHit.t; else if (rightHit) x = rightHit.t - size.w;
+    const topHit = nearest(y, ys), bottomHit = nearest(y + size.h, ys);
+    if (topHit) y = topHit.t; else if (bottomHit) y = bottomHit.t - size.h;
+    return { x, y };
+  }
+  function saoPieceWidget(piece, width, height) {
+    const pos = saoPosSetting[piece] || saoDefaultPos(piece);
+    const handle = ctx.ui.createFloatWidget({ width, height, initialPosition: { x: pos[0], y: pos[1] }, snapToEdge: false, resizable: false, tooltip: piece === 'vitals' ? 'Vitals' : 'Clock', chromeless: true });
+    const el = document.createElement('div');
+    handle.root.replaceChildren(el);
+    const unsubscribe = handle.onDragEnd?.((droppedPos) => {
+      const snapped = saoSnapOnRelease(piece, droppedPos, { w: el.offsetWidth || width, h: el.offsetHeight || height });
+      if (snapped.x !== droppedPos.x || snapped.y !== droppedPos.y) handle.moveTo(snapped.x, snapped.y);
+      saoPosSetting = { ...saoPosSetting, [piece]: [snapped.x, snapped.y] };
+      ctx.sendToBackend({ type: 'set_sao_pos', piece, pos: [snapped.x, snapped.y] });
+    });
+    if (unsubscribe) saoDragUnsubs.push(unsubscribe);
+    return { handle, el };
+  }
+  function syncSaoWidgets() {
+    if (normalizeSkin(theme) !== 'sao') { if (saoVitalsWidget || saoClockWidget) destroySaoWidgets(); return; }
+    if (!saoVitalsWidget) { try { ({ handle: saoVitalsWidget, el: saoVitalsRoot } = saoPieceWidget('vitals', 220, 280)); } catch { /* host may not support extra float widgets */ } }
+    if (!saoClockWidget) { try { ({ handle: saoClockWidget, el: saoClockRoot } = saoPieceWidget('clock', 116, 108)); } catch { /* ignore */ } }
+  }
+  function renderSaoSatellites() {
+    if (normalizeSkin(theme) !== 'sao' || !state) return;
+    const vm = viewModel('sao');
+    if (saoVitalsRoot) saoVitalsRoot.innerHTML = saoVitalsHtml(vm, state);
+    if (saoClockRoot) saoClockRoot.innerHTML = saoClockHtml(vm);
+  }
 
   // ---- Log / Lore / Notes live inside the HUD as tabs ----
   const embeds = {};
@@ -386,6 +460,7 @@ export function setup(ctx) {
   let emblemEdMin = false; // the editor folded down to its header, to see more of the panel
   let emblemSel = 0;
   let emblemLayersSetting = {}; // { system?: Layer[], fog?: Layer[] } -- mirrors settings.emblemLayers
+  let saoPosSetting = {}; // { vitals?: [x,y], clock?: [x,y] } -- mirrors settings.saoPos; read only when a satellite widget is first created
   function emblemLayers(skin = normalizeSkin(theme)) {
     const saved = emblemLayersSetting?.[skin];
     if (Array.isArray(saved)) return saved.map((l) => ({ ...EMBLEM_LAYER_DEFAULT, ...l }));
@@ -789,6 +864,8 @@ export function setup(ctx) {
     const skin = normalizeSkin(theme);
     root.dataset.skin = skin;
     if (skin === 'fog') ensureFogWebfont();
+    syncSaoWidgets();
+    renderSaoSatellites();
     if (layout.minimized) {
       root.className = 'hud-orb';
       const color = !state ? '#888' : diagnostics.length ? '#ffb300' : '#69f0ae';
@@ -875,6 +952,15 @@ export function setup(ctx) {
     root.querySelector('[data-reset-layout]')?.addEventListener('click', () => {
       Object.assign(layout, { w: 300, bodyH: 220, minimized: false });
       saveLayout(); widget?.moveTo(Math.max(8, window.innerWidth - 320), 50); lastSize = ''; render();
+      if (normalizeSkin(theme) === 'sao') {
+        for (const piece of ['vitals', 'clock']) {
+          const pos = saoDefaultPos(piece);
+          saoPosSetting = { ...saoPosSetting, [piece]: pos };
+          ctx.sendToBackend({ type: 'set_sao_pos', piece, pos });
+        }
+        saoVitalsWidget?.moveTo(...saoDefaultPos('vitals'));
+        saoClockWidget?.moveTo(...saoDefaultPos('clock'));
+      }
     });
   }
 
@@ -1180,7 +1266,7 @@ export function setup(ctx) {
 
   const unsubBackend = ctx.onBackendMessage((payload) => {
     if (payload?.type === 'state') { state = payload.state ? { ...payload.state, chatId: payload.chatId, messageId: payload.messageId } : null; rawBlock = payload.rawBlock || null; diagnostics = payload.diagnostics || []; listChanges = payload.changes || []; changeKey = payload.changeKey || null; truncatedBlock = Boolean(payload.truncated); scanDebug = payload.found ? null : { ...(payload.scanDebug || {}), chatId: payload.chatId, messageCount: payload.messageCount }; error = payload.found ? '' : 'No RPG state block found in this chat.'; editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; pendingManualChanges = null; savePending = false; weekdayPending = false; restoringDescription = null; confirmAction = null; notice = ''; render(); }
-    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); sysBigSlot = payload.settings?.sysBigSlot === 'clock' ? 'clock' : 'name'; emblemLayersSetting = payload.settings?.emblemLayers && typeof payload.settings.emblemLayers === 'object' ? payload.settings.emblemLayers : emblemLayersSetting; if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
+    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); sysBigSlot = payload.settings?.sysBigSlot === 'clock' ? 'clock' : 'name'; emblemLayersSetting = payload.settings?.emblemLayers && typeof payload.settings.emblemLayers === 'object' ? payload.settings.emblemLayers : emblemLayersSetting; saoPosSetting = payload.settings?.saoPos && typeof payload.settings.saoPos === 'object' ? payload.settings.saoPos : saoPosSetting; if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
     if (payload?.type === 'saved') { editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; savePending = false; notice = 'State saved to the latest assistant message.'; render(); }
     if (payload?.type === 'history_cleanup_available') { pendingCleanup = { chatId: payload.chatId, bonds: payload.bonds || [], timers: payload.timers || [] }; confirmCleanup = false; cleanupPending = false; render(); }
     if (payload?.type === 'history_scrubbed') { pendingCleanup = null; confirmCleanup = false; cleanupPending = false; notice = `Cleaned ${payload.changed || 0} earlier message(s) and swipe(s).`; render(); }
@@ -1196,6 +1282,6 @@ export function setup(ctx) {
     .filter((unsubscribe) => typeof unsubscribe === 'function');
   render();
   ctx.sendToBackend({ type: 'scan' });
-  return () => { unsubBackend(); unsubActivate(); for (const unsubscribe of unsubEvents) unsubscribe(); resizeObserver?.disconnect(); destroyEmbeds(); widget?.destroy(); tab?.destroy(); removeStyle(); };
+  return () => { unsubBackend(); unsubActivate(); for (const unsubscribe of unsubEvents) unsubscribe(); resizeObserver?.disconnect(); destroyEmbeds(); destroySaoWidgets(); widget?.destroy(); tab?.destroy(); removeStyle(); };
 }
 
