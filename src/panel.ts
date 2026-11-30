@@ -308,6 +308,57 @@ export function saoClockHtml(vm) {
   return `<div class="sao-clock" data-drag><div class="sao-clock-face">${sysClockSvg(vm.time?.clock)}</div><div class="sao-clock-date">${esc(vm.weekday ? `${vm.weekday}, ` : '')}${esc(vm.time?.month ?? '')} ${esc(vm.time?.day ?? '')}</div></div>`;
 }
 
+// ---- SAO skin: "Console" as an orb rail + popout panel ---------------------
+// The original doesn't skin the Console as a tabbed box at all under SAO --
+// it replaces it entirely with a vertical rail of circular icon buttons
+// ("orbs"), each toggling a floating popout panel anchored to the rail via a
+// triangular notch. This mirrors that structure (see frontend.ts's
+// saoConsoleHtml/saoRailHtml/saoPopoutHtml, which call these builders) while
+// reusing this port's existing tab content (bonds/quests/env/items/etc.)
+// inside the popout bodies rather than rebuilding them.
+export const SAO_ORBS = [
+  ['status', 'Status'], ['bonds', 'Bonds'], ['quests', 'Quests'],
+  ['env', 'Location'], ['lore', 'Lore'], ['notes', 'Notes'], ['gear', 'Settings'],
+];
+const SAO_ORB_SVGS = {
+  status: '<circle cx="12" cy="7.6" r="3.6"/><path d="M4.6 20.6c0-4.1 3.3-6.7 7.4-6.7s7.4 2.6 7.4 6.7z"/>',
+  bonds: '<circle cx="8.3" cy="7.9" r="3.3"/><path d="M2 20.4c0-3.6 2.8-5.9 6.3-5.9s6.3 2.3 6.3 5.9z"/><circle cx="17.3" cy="9.3" r="2.5"/><path d="M12.8 20.4c0-2.6 2.1-4.3 4.6-4.3s4.6 1.7 4.6 4.3z"/>',
+  quests: '<rect x="3" y="4.2" width="14.6" height="12.4" rx="1.8"/><path d="M6 8.4h8.6M6 11.3h8.6M6 14.2h5.4" stroke="#0c1724" stroke-width="1.3" stroke-linecap="round"/><path d="M6.4 16.6h4v3.8l-4-2.1z"/>',
+  env: '<path d="M12 2c-3.5 0-6.3 2.7-6.3 6.2 0 4.5 6.3 10.8 6.3 10.8s6.3-6.3 6.3-10.8C18.3 4.7 15.5 2 12 2zm0 8.5a2.3 2.3 0 110-4.6 2.3 2.3 0 010 4.6z"/>',
+  lore: '<path d="M5 3.6c0-1 .9-1.8 1.9-1.8h11.7V15H6.8c-.7 0-1.2.5-1.2 1s.5 1 1.2 1h11.8v1.5H6.9c-1 0-1.9-.8-1.9-1.8z"/>',
+  notes: '<path d="M6 2.5h8l4 4v13.5H6z"/><path d="M14 2.5V6.5H18" fill="none" stroke="#0c1724" stroke-width="1.1"/><path d="M8.4 10h7.2M8.4 12.8h7.2M8.4 15.6h4.6" stroke="#0c1724" stroke-width="1.2" stroke-linecap="round"/>',
+  gear: '<path d="M12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8zm8.6 2.2l-1.9-.33a6.9 6.9 0 00-.58-1.4l1.1-1.56a.5.5 0 00-.06-.65l-1.58-1.58a.5.5 0 00-.65-.06l-1.56 1.1a6.9 6.9 0 00-1.4-.58L13.6 4a.5.5 0 00-.5-.42h-2.2a.5.5 0 00-.5.42l-.33 1.8a6.9 6.9 0 00-1.4.58l-1.56-1.1a.5.5 0 00-.65.06L4.88 7.34a.5.5 0 00-.06.65l1.1 1.56a6.9 6.9 0 00-.58 1.4l-1.8.33a.5.5 0 00-.42.5v2.2c0 .25.18.46.42.5l1.8.33c.14.49.34.96.58 1.4l-1.1 1.56a.5.5 0 00.06.65l1.58 1.58c.18.18.47.21.65.06l1.56-1.1c.44.24.91.44 1.4.58l.33 1.8c.04.24.25.42.5.42h2.2c.25 0 .46-.18.5-.42l.33-1.8a6.9 6.9 0 001.4-.58l1.56 1.1c.18.15.47.12.65-.06l1.58-1.58a.5.5 0 00.06-.65l-1.1-1.56c.24-.44.44-.91.58-1.4l1.9-.33a.5.5 0 00.42-.5v-2.2a.5.5 0 00-.42-.5z"/>',
+};
+export function saoOrbIcon(id) {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${SAO_ORB_SVGS[id] || ''}</svg>`;
+}
+/** The vertical rail of orb buttons that replaces the Console's tab strip under
+ * SAO. `active` is the currently-open popout's orb id (or null); `statusDotClass`
+ * mirrors the original's status-colored dot on the "minimize" orb. The minimize
+ * button reuses id="hud-min" so the existing minimize handler in frontend.ts's
+ * bindPanel() just works without any SAO-specific wiring. */
+export function saoRailHtml(orbs, active, indicatorHtml) {
+  return `<div class="sao-rail" data-drag><div class="sao-rail-inner">
+    ${orbs.map(([id, label]) => `<button type="button" class="sao-orb${active === id ? ' on' : ''}" data-sao-orb="${id}" title="${esc(label)}">${saoOrbIcon(id)}</button>`).join('')}
+    <div class="sao-rule"></div>
+    <button type="button" id="hud-min" class="sao-orb sao-orb-min" title="Minimize">${indicatorHtml}</button>
+  </div></div>`;
+}
+/** The floating popout a rail click opens, with a notch pointing back at the
+ * rail and jump-to-top/bottom buttons in its corner (both ported from the
+ * original's saoPlacePanel()/saoBindJumps()). */
+export function saoPopoutHtml(title, bodyHtml) {
+  return `<div class="sao-popoutwrap"><div class="sao-notch"></div><div class="sao-popout">
+    <h2>${esc(title)}</h2>
+    <div class="sao-popout-body">${bodyHtml}</div>
+  </div>
+    <div class="sao-jumps">
+      <button type="button" class="sao-jumpto" data-sao-jump="up" title="Back to the top"><svg viewBox="0 0 12 12"><path d="M2.5 7.5L6 4l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="sao-jumpto" data-sao-jump="down" title="To the bottom"><svg viewBox="0 0 12 12"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>`;
+}
+
 export const PANEL_CSS = `
 .rpg-hud { --hud-accent:#C0A040; --hud-bg:rgba(10,10,15,.95); --hud-border:#C0A040; --hud-text:#E0E0E0; --hud-muted:#aaa; --hud-line:#333; --hud-hp:#d32f2f; --hud-mp:#1976d2; --hud-btn:#333; --hud-btn-border:#777;
   position:relative; box-sizing:border-box; width:100%; color:var(--hud-text); background:var(--hud-bg); border:2px solid var(--hud-border); padding:10px 10px 46px; font:.9em/1.4 'Courier New',Courier,monospace; box-shadow:0 0 10px #000; overflow:hidden; text-align:left; }
@@ -581,6 +632,38 @@ export const PANEL_CSS = `
 .rpg-hud[data-skin=sao] .hud-bar.sao-svgbar svg { display:block; width:100%; height:100%; }
 .rpg-hud[data-skin=sao] .hud-unit, .rpg-hud[data-skin=sao] .hud-foes { border-color:rgba(110,190,255,.2); }
 .rpg-hud[data-skin=sao] .hud-sec { color:#8fc3ea; letter-spacing:.08em; text-transform:uppercase; font-size:.8em; }
+
+/* ---- SAO skin: the Console's orb rail + popout panel, replacing the tabbed
+   box entirely (ported structurally from the original's renderSaoSkin(),
+   recolored to match this port's blue-glass SAO theme rather than its warm
+   paper-panel one, for consistency with the Vitals/Clock pieces). ---- */
+.rpg-hud[data-skin=sao] { display:flex; flex-direction:row-reverse; align-items:flex-start; background:none; border:0; box-shadow:none; overflow:visible; }
+.sao-rail { flex:0 0 auto; width:54px; box-sizing:border-box; padding:8px 0; background:rgba(6,14,26,.88); border:1px solid rgba(110,190,255,.45); border-radius:10px; box-shadow:0 0 0 1px rgba(110,190,255,.15), 0 0 22px rgba(60,140,220,.25), inset 0 0 18px rgba(60,140,220,.08); }
+.sao-rail-inner { display:flex; flex-direction:column; align-items:center; gap:7px; }
+.sao-orb { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; padding:0; cursor:pointer; color:#9fd3f5; background:radial-gradient(circle at 34% 28%,rgba(70,130,190,.5),rgba(8,16,28,.9) 72%); border:1px solid rgba(110,190,255,.4); box-shadow:0 0 0 2px rgba(6,14,26,.9), inset 0 0 6px rgba(110,190,255,.12); transition:box-shadow .15s,color .15s; }
+.sao-orb svg { width:19px; height:19px; fill:currentColor; }
+.sao-orb:hover { color:#eaf7ff; box-shadow:0 0 0 2px rgba(6,14,26,.9), 0 0 10px rgba(110,190,255,.45), inset 0 0 6px rgba(110,190,255,.2); }
+.sao-orb.on { color:#07111e; background:radial-gradient(circle at 34% 28%,#fff1b8,#f2c141 68%); border-color:#ffe9a0; box-shadow:0 0 0 2px rgba(6,14,26,.9), 0 0 14px rgba(242,193,65,.6), inset 0 0 6px rgba(255,255,255,.4); }
+.sao-rule { width:26px; height:1px; background:rgba(110,190,255,.3); margin:2px 0; }
+.sao-orb-min .hud-dot { width:10px; height:10px; border-radius:50%; display:block; box-shadow:0 0 6px currentColor; }
+.sao-popoutwrap { position:relative; flex:0 0 auto; width:270px; margin-right:10px; display:flex; align-items:center; }
+.sao-notch { position:absolute; right:-7px; top:50%; transform:translateY(-50%); width:0; height:0; border-top:8px solid transparent; border-bottom:8px solid transparent; border-left:8px solid rgba(110,190,255,.45); filter:drop-shadow(1px 0 0 rgba(110,190,255,.2)); }
+.sao-popout { width:100%; max-height:76vh; box-sizing:border-box; display:flex; flex-direction:column; background:rgba(6,14,26,.92); border:1px solid rgba(110,190,255,.45); border-radius:10px; box-shadow:0 0 0 1px rgba(110,190,255,.15), 0 0 24px rgba(60,140,220,.3), inset 0 0 20px rgba(60,140,220,.08); color:#dff1ff; }
+.sao-popout h2 { margin:0; padding:10px 14px 8px; font-size:1em; letter-spacing:.06em; color:#eaf7ff; text-shadow:0 0 8px rgba(110,190,255,.5); border-bottom:1px solid rgba(110,190,255,.25); }
+.sao-popout-body { flex:1 1 auto; min-height:60px; max-height:62vh; overflow:auto; padding:10px 32px 36px 14px; font-size:.92em; }
+.sao-popout-body .hud-sec { color:#8fc3ea; letter-spacing:.08em; text-transform:uppercase; font-size:.8em; margin:10px 0 4px; }
+.sao-popout-body .hud-sec:first-child { margin-top:0; }
+.sao-substrip { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px; }
+.sao-substrip button { font-size:.78em; padding:3px 9px; border-radius:12px; background:rgba(110,190,255,.08); color:#8fc3ea; border:1px solid rgba(110,190,255,.3); cursor:pointer; }
+.sao-substrip button.on { background:rgba(110,190,255,.2); color:#eaf7ff; box-shadow:0 0 6px rgba(110,190,255,.4); }
+.sao-jumps { position:absolute; right:8px; bottom:8px; display:flex; flex-direction:column; gap:3px; }
+.sao-jumpto { width:20px; height:20px; border-radius:50%; display:grid; place-items:center; padding:0; color:#8fc3ea; background:rgba(8,18,32,.85); border:1px solid rgba(110,190,255,.35); cursor:pointer; }
+.sao-jumpto svg { width:10px; height:10px; }
+.sao-popout-body .hud-bar.sao-svgbar { height:13px; background:none; border:0; overflow:visible; filter:drop-shadow(0 1px 3px rgba(0,0,0,.4)); }
+.sao-popout-body .hud-bar.sao-svgbar.thin { height:8px; margin:2px 0; filter:none; }
+.sao-popout-body .hud-bar.sao-svgbar svg { display:block; width:100%; height:100%; }
+.sao-popout-body .hud-stats { margin-top:6px; }
+.sao-popout-body .hud-coin { position:static; margin:8px 0 0; font-size:.9em; }
 
 /* No position:fixed here -- each lives inside its own host-positioned float-widget root
  * already (see saoPieceWidget in frontend.ts), so this just fills that root's content box. */

@@ -2,7 +2,7 @@ import { advanceWorldTime, buildPipeString, defaultRpgState, normalizeBondName, 
 import { setupNotes } from './notes.js';
 import { setupLore } from './lore.js';
 import { setupLog } from './log.js';
-import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct, fogStarGlyph, sysIcon, emblemLayersHtml, emblemBackground, emblemEditorHtml, EMBLEM_SHAPES, EMBLEM_SLIDERS, EMBLEM_LAYER_DEFAULT, EMBLEM_BUILTIN_DEFAULT, EMBLEM_MAX, saoVitalsHtml, saoClockHtml, SAO_BAR_STYLES, normalizeSaoBarStyle, SAO_FONT_OPTIONS, normalizeSaoFont, saoFontStack, saoWebfontHref, drawSaoBar } from './panel';
+import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct, fogStarGlyph, sysIcon, emblemLayersHtml, emblemBackground, emblemEditorHtml, EMBLEM_SHAPES, EMBLEM_SLIDERS, EMBLEM_LAYER_DEFAULT, EMBLEM_BUILTIN_DEFAULT, EMBLEM_MAX, saoVitalsHtml, saoClockHtml, SAO_BAR_STYLES, normalizeSaoBarStyle, SAO_FONT_OPTIONS, normalizeSaoFont, saoFontStack, saoWebfontHref, drawSaoBar, SAO_ORBS, saoRailHtml, saoPopoutHtml, statsGrid } from './panel';
 
 /** The minimized widget's size, per skin: a narrow edge-tab shape for Classic/System
  * (matching the original's docked tab), a round orb only for Gray Fog (matching
@@ -326,6 +326,10 @@ export function setup(ctx) {
   let saoFont = 'exo';
   let saoCustomFont = '';
   let saoAnimate = true; // SAO skin: bar-fill tweening
+  let saoOrb = null; // SAO skin: which orb-rail popout is open (or null)
+  let saoStatusSub = 'stats'; // SAO skin: Status popout's internal sub-tab
+  let saoGearView = 'settings'; // SAO skin: Settings popout's view (settings/help/log)
+  const SAO_RAIL_W = 54, SAO_POPOUT_W = 270 + 10; // rail width, popout width + its right margin
   let blockedBonds = [];
   let editing = false;
   let rawEditing = false;
@@ -347,8 +351,11 @@ export function setup(ctx) {
 
   function settingsControls() {
     const skin = normalizeSkin(theme);
-    const emblemButton = skin !== 'classic' ? `<div class="rpg-actions"><button type="button" data-emblem-open>Background images…</button></div>` : '';
-    const bigSlotField = skin !== 'classic' ? `<label class="rpg-field"><span>Big slot</span><select data-sys-bigslot><option value="name" ${sysBigSlot === 'clock' ? '' : 'selected'}>Character name</option><option value="clock" ${sysBigSlot === 'clock' ? 'selected' : ''}>Analog clock</option></select></label>` : '';
+    // SAO's Console is now an orb rail + popout rather than a single boxed panel, so
+    // there's no "whole panel" background area left for a layered emblem image to
+    // sit behind -- System/Fog keep this feature, SAO drops it like Classic does.
+    const emblemButton = skin !== 'classic' && skin !== 'sao' ? `<div class="rpg-actions"><button type="button" data-emblem-open>Background images…</button></div>` : '';
+    const bigSlotField = skin !== 'classic' && skin !== 'sao' ? `<label class="rpg-field"><span>Big slot</span><select data-sys-bigslot><option value="name" ${sysBigSlot === 'clock' ? '' : 'selected'}>Character name</option><option value="clock" ${sysBigSlot === 'clock' ? 'selected' : ''}>Analog clock</option></select></label>` : '';
     const saoFields = skin === 'sao' ? `<label class="rpg-field"><span>Bar style</span><select data-sao-barstyle>${SAO_BAR_STYLES.map(([value, label]) => `<option value="${value}" ${normalizeSaoBarStyle(saoBarStyle) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
       <label class="rpg-field"><span>Font</span><select data-sao-font>${SAO_FONT_OPTIONS.map(([value, label]) => `<option value="${value}" ${normalizeSaoFont(saoFont) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
       ${normalizeSaoFont(saoFont) === 'custom' ? `<label class="rpg-field"><span>Custom font name</span><input type="text" data-sao-customfont value="${escapeHtml(saoCustomFont)}" placeholder="A Google Fonts family, e.g. Orbitron"></label>` : ''}
@@ -890,8 +897,61 @@ export function setup(ctx) {
     const tail = scanDebug.tail ? `<pre style="overflow:auto;padding:7px;background:#111;white-space:pre-wrap">${escapeHtml(scanDebug.tail)}</pre>` : '';
     return `<details class="hud-adjust"><summary>Why wasn't it found? (scan details)</summary><table style="width:100%;font-size:.85em"><tbody>${rows.map(([k, v]) => `<tr><td class="muted" style="padding:2px 8px 2px 0;white-space:nowrap">${escapeHtml(k)}</td><td>${escapeHtml(String(v))}</td></tr>`).join('')}</tbody></table>${tail ? `<p class="muted" style="margin-bottom:2px">Last ~220 characters of that message:</p>${tail}` : ''}</details>`;
   }
+  // ---- SAO skin: the Console as an orb rail + popout, replacing the tabbed
+  // box entirely (the user's "remake that to parity" request) -- structurally
+  // ported from the original's orb/popout design, reusing this port's existing
+  // tab-content builders (bonds/quests/items/etc.) for each popout's body
+  // rather than rebuilding them. Quests and Timers share one orb (the
+  // original splits Timers out to the Clock widget instead; this port's Clock
+  // piece doesn't have a popout of its own, so keeping them together here
+  // avoids stranding the Timers tab with no way to reach it). Help and the
+  // update log move inside the Settings orb's popout instead of the footer,
+  // since the orb-rail layout has no footer row to put them in.
+  const SAO_ORB_TITLES = { status: 'Status', bonds: 'Bonds', quests: 'Quests & Timers', env: 'Location', lore: 'Lore', notes: 'Notes', gear: 'Settings' };
+  function saoStatusSubHtml(vm) {
+    const ent = vm.ent;
+    const subs = [['stats', 'Stats'], ['inventory', 'Items'], ['skills', 'Skills'], ['passives', 'Passive'], ['mastery', 'Mastery']];
+    const strip = `<div class="sao-substrip">${subs.map(([id, label]) => `<button type="button" class="${saoStatusSub === id ? 'on' : ''}" data-sao-status-sub="${id}">${label}</button>`).join('')}</div>`;
+    let body;
+    if (saoStatusSub === 'stats') {
+      body = statsGrid(vm.stats)
+        + `<div class="hud-sec">Condition</div><div class="hud-status">${vm.status.length ? `<span class="bad">${vm.status.map(escapeHtml).join(', ')}</span>` : '<span class="ok">Healthy</span>'}</div>`
+        + (vm.coin ? `<div class="hud-coin">💰 ${escapeHtml(vm.coin)}</div>` : '');
+    } else if (saoStatusSub === 'inventory') body = itemList(ent.inventory, 'No Items');
+    else if (saoStatusSub === 'skills') body = itemList(ent.skills, 'No Skills Learned');
+    else if (saoStatusSub === 'passives') body = itemList(ent.passives, 'No Passives');
+    else body = itemList(ent.masteries, 'No Masteries');
+    return strip + body;
+  }
+  function saoGearHtml() {
+    if (saoGearView === 'help') return `<div class="rpg-actions" style="margin-bottom:8px"><button type="button" data-sao-gear-view="settings">← Back</button></div>${helpHtml()}`;
+    if (saoGearView === 'log') return `<div class="rpg-actions" style="margin-bottom:8px"><button type="button" data-sao-gear-view="settings">← Back</button></div>${logHtml()}`;
+    return `${settingsHtml()}<div class="rpg-actions"><button type="button" data-sao-gear-view="help">Help</button><button type="button" data-sao-gear-view="log">Update log</button></div>`;
+  }
+  function saoOrbBodyHtml(id, vm) {
+    if (id === 'status') return saoStatusSubHtml(vm);
+    if (id === 'bonds') return bondsHtml();
+    if (id === 'quests') return `<div class="hud-sec">Quests</div>${itemList(state.quests, 'No Active Quests')}<div class="hud-sec">Timers</div>${timersHtml()}`;
+    if (id === 'env') return `<div class="hud-sec">Location</div><div class="hud-info-line">📍 ${escapeHtml(vm.location || 'Unknown')}</div><div class="hud-sec">Environment</div>${itemList(state.env_effects, 'No Environmental Effects')}`;
+    if (id === 'lore' || id === 'notes') return `<div data-embed-slot="${id}"></div>`;
+    if (id === 'gear') return saoGearHtml();
+    return '';
+  }
+  function saoConsoleHtml() {
+    const minColor = !state ? '#888' : diagnostics.length ? '#ffb300' : '#69f0ae';
+    const minDot = `<span class="hud-dot" style="background:${minColor}" title="Open the RPG HUD"></span>`;
+    const rail = saoRailHtml(SAO_ORBS, saoOrb, minDot);
+    if (!state) {
+      const popout = saoOrb === 'gear' ? saoPopoutHtml('Settings', saoGearHtml()) : '';
+      return `${rail}${popout}`;
+    }
+    const vm = viewModel('sao');
+    const popout = saoOrb ? saoPopoutHtml(SAO_ORB_TITLES[saoOrb] || '', saoOrbBodyHtml(saoOrb, vm)) : '';
+    return `${rail}${popout}`;
+  }
   function panelHtml() {
     const skin = normalizeSkin(theme);
+    if (skin === 'sao' && !editing) return saoConsoleHtml();
     const sys = skin !== 'classic';
     // Background emblem layers paint behind every branch below (header, overlays, the no-state
     // screen) the same way the original always emits them first, unconditionally of what else
@@ -956,7 +1016,7 @@ export function setup(ctx) {
       if (slot && embeds[slot.dataset.embedSlot]) slot.appendChild(embeds[slot.dataset.embedSlot].holder);
       bindStateHandlers();
       bindActions();
-      if (skin !== 'classic') {
+      if (skin !== 'classic' && skin !== 'sao') {
         applyEmblem(root);
         if (emblemEditOpen) bindEmblemEditor(root);
       }
@@ -972,11 +1032,27 @@ export function setup(ctx) {
   let lastSize = '';
   function fit() {
     if (!widget) return;
-    const minSize = layout.minimized ? minimizedSize(normalizeSkin(theme)) : null;
-    const w = minSize ? minSize.w : layout.w;
+    const skin = normalizeSkin(theme);
+    const minSize = layout.minimized ? minimizedSize(skin) : null;
+    // The orb rail replaces the resizable tabbed box entirely under SAO, so its
+    // width tracks the rail (plus the popout, when one's open) instead of the
+    // user's saved layout.w -- there's no drag-resize handle to set that any more.
+    const w = minSize ? minSize.w : skin === 'sao' ? SAO_RAIL_W + (saoOrb ? SAO_POPOUT_W : 0) : layout.w;
     const h = minSize ? minSize.h : Math.min(Math.ceil(root.scrollHeight) + 4, Math.max(220, window.innerHeight - 16));
     const key = `${w}x${h}`;
     if (key === lastSize) return;
+    // The rail sits flush against the widget's own right edge (row-reverse), and the
+    // popout grows leftward from there -- so when only the width changes (a popout
+    // opening/closing), shift the widget's left edge the same amount in the opposite
+    // direction to keep that right edge, and the rail itself, visually anchored in
+    // place instead of sliding sideways by the popout's width.
+    if (skin === 'sao' && !minSize && lastSize) {
+      const prevW = Number.parseInt(lastSize, 10);
+      if (Number.isFinite(prevW) && prevW !== w) {
+        const pos = widget.getPosition?.();
+        if (pos) widget.moveTo(pos.x + (prevW - w), pos.y);
+      }
+    }
     lastSize = key;
     widget.setSize(w, h);
   }
@@ -984,7 +1060,7 @@ export function setup(ctx) {
   resizeObserver?.observe(root);
   // Only the header and info box drag the panel; everything else keeps normal pointer behaviour.
   function bindPanel() {
-    root.querySelectorAll('.hud-body, .hud-tabs, .hud-foot, .hud-notices, .hud-adjust, .hud-resize, section, textarea').forEach((element) => element.addEventListener('pointerdown', (event) => event.stopPropagation()));
+    root.querySelectorAll('.hud-body, .hud-tabs, .hud-foot, .hud-notices, .hud-adjust, .hud-resize, section, textarea, .sao-popout-body, .sao-popout h2').forEach((element) => element.addEventListener('pointerdown', (event) => event.stopPropagation()));
     root.querySelector('#hud-min')?.addEventListener('click', (event) => {
       // Without this, the click bubbles past the button up to `root` itself after
       // render() below has already reassigned root.onclick (for un-minimizing) --
@@ -1017,6 +1093,15 @@ export function setup(ctx) {
     root.querySelector('#hud-indicator')?.addEventListener('click', () => ctx.sendToBackend({ type: 'scan' }));
     root.querySelector('[data-manage]')?.addEventListener('toggle', (event) => { manageOpen = event.currentTarget.open; });
     root.querySelector('[data-adjust]')?.addEventListener('toggle', (event) => { adjustOpen = event.currentTarget.open; });
+    root.querySelectorAll('[data-sao-orb]').forEach((element) => element.addEventListener('click', () => {
+      const id = element.dataset.saoOrb;
+      saoOrb = saoOrb === id ? null : id;
+      render();
+    }));
+    root.querySelectorAll('[data-sao-status-sub]').forEach((element) => element.addEventListener('click', () => { saoStatusSub = element.dataset.saoStatusSub; render(); }));
+    root.querySelectorAll('[data-sao-gear-view]').forEach((element) => element.addEventListener('click', () => { saoGearView = element.dataset.saoGearView; render(); }));
+    root.querySelector('[data-sao-jump="up"]')?.addEventListener('click', () => { const body = root.querySelector('.sao-popout-body'); if (body) body.scrollTop = 0; });
+    root.querySelector('[data-sao-jump="down"]')?.addEventListener('click', () => { const body = root.querySelector('.sao-popout-body'); if (body) body.scrollTop = body.scrollHeight; });
     root.querySelector('[data-reset-layout]')?.addEventListener('click', () => {
       Object.assign(layout, { w: 300, bodyH: 220, minimized: false });
       saveLayout(); widget?.moveTo(Math.max(8, window.innerWidth - 320), 50); lastSize = ''; render();
