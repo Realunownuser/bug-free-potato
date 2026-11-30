@@ -13,6 +13,55 @@ export const TABS = [
 export const SKINS = [['classic', 'Classic panel'], ['system', 'System window'], ['fog', 'Gray Fog'], ['sao', 'SAO overlay']];
 export const normalizeSkin = (value) => (['classic', 'system', 'fog', 'sao'].includes(value) ? value : 'classic');
 
+// ---- SAO skin: alternate bar styles, fonts -------------------------------
+export const SAO_BAR_STYLES = [['sao', 'Aincrad (SAO)'], ['alo', 'ALfheim (Classic)'], ['blk', 'ALfheim (New)']];
+export const normalizeSaoBarStyle = (value) => (['sao', 'alo', 'blk'].includes(value) ? value : 'sao');
+
+export const SAO_FONT_OPTIONS = [
+  ['sans', 'System sans'], ['squarish', 'Squarish'], ['saira', 'Saira (ALfheim)'],
+  ['teko', 'Teko'], ['exo', 'Exo 2 (Aincrad)'], ['custom', 'Custom Google Font…'],
+];
+export const normalizeSaoFont = (value) => (SAO_FONT_OPTIONS.some(([id]) => id === value) ? value : 'exo');
+
+const SAO_FONTS = {
+  sans: "'Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif",
+  squarish: "'Rajdhani','Bahnschrift','DIN Alternate','Avenir Next Condensed','Futura','Century Gothic','Segoe UI',sans-serif",
+  saira: "'Saira Condensed','Rajdhani','Bahnschrift','DIN Alternate','Avenir Next Condensed','Segoe UI',sans-serif",
+  teko: "'Teko','Saira Condensed','Rajdhani','Bahnschrift','Avenir Next Condensed','Segoe UI',sans-serif",
+  exo: "'Exo 2','Rajdhani','Segoe UI',system-ui,sans-serif",
+};
+// What each web font needs fetched from Google Fonts; families with no entry
+// here (the system sans, and a custom font with nothing typed yet) need no fetch.
+const SAO_WEBFONTS = {
+  squarish: 'Rajdhani:wght@500;600;700',
+  saira: 'Saira+Condensed:wght@500;600;700',
+  teko: 'Teko:wght@400;500;600',
+  exo: 'Exo+2:wght@500;600;700',
+};
+
+export function saoCustomFontName(raw) {
+  return String(raw || '').replace(/[^A-Za-z0-9 ]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+}
+
+export function saoFontStack(font, customFont) {
+  if (font === 'custom') {
+    const name = saoCustomFontName(customFont);
+    return name ? `'${name}',${SAO_FONTS.squarish}` : SAO_FONTS.squarish;
+  }
+  return SAO_FONTS[font] || SAO_FONTS.sans;
+}
+
+/** The Google Fonts stylesheet URL to fetch for this font choice, or null if nothing
+ * needs fetching (the system sans, or "custom" with no name typed in yet). */
+export function saoWebfontHref(font, customFont) {
+  let family = SAO_WEBFONTS[font];
+  if (font === 'custom') {
+    const name = saoCustomFontName(customFont);
+    family = name ? name.replace(/ /g, '+') : null;
+  }
+  return family ? `https://fonts.googleapis.com/css2?family=${family}&display=swap` : null;
+}
+
 // ---- Gray Fog decoration: a handful of small inline SVGs standing in for the
 // original's hand-traced corner flourishes, star scatter and woven sigil. Kept
 // much simpler than the original's procedural weave, but same visual idea:
@@ -244,12 +293,12 @@ export function sysClockSvg(clock) {
 export function saoVitalsHtml(vm, state) {
   const name = esc(vm.ent?.name || state?.name || 'Unknown');
   const noJump = () => '';
-  const party = miniUnits(state?.party || [], { title: 'PARTY', cls: 'party', emptyText: 'No party members', indexOf: noJump });
-  const npcs = miniUnits(state?.npcs || [], { title: 'NPCS', cls: 'npc', emptyText: 'No NPCs present', indexOf: noJump });
-  const foes = vm.combat?.active ? hostiles(state?.enemies || [], noJump) : '';
+  const party = miniUnits(state?.party || [], { title: 'PARTY', cls: 'party', emptyText: 'No party members', indexOf: noJump, skin: vm.skin, keyPrefix: 'vitals:' });
+  const npcs = miniUnits(state?.npcs || [], { title: 'NPCS', cls: 'npc', emptyText: 'No NPCs present', indexOf: noJump, skin: vm.skin, keyPrefix: 'vitals:' });
+  const foes = vm.combat?.active ? hostiles(state?.enemies || [], noJump, vm.skin, 'vitals:') : '';
   return `<div class="sao-vitals" data-drag>
     <div class="sao-name">${name}</div>
-    <div class="sao-bars">${barsHtml(vm)}</div>
+    <div class="sao-bars">${barsHtml(vm, 'vitals:')}</div>
     <div class="sao-roster">${party}${npcs}</div>
     ${foes}
   </div>`;
@@ -519,27 +568,28 @@ export const PANEL_CSS = `
 @media (prefers-reduced-motion: reduce) { .hud-orb .fog-star-svg { animation:none; } }
 
 /* ---- SAO overlay skin ---- */
-.rpg-hud[data-skin=sao] { background:rgba(6,14,26,.88); border:1px solid rgba(110,190,255,.45); box-shadow:0 0 0 1px rgba(110,190,255,.15), 0 0 22px rgba(60,140,220,.25), inset 0 0 18px rgba(60,140,220,.08); color:#dff1ff; font-family:'Segoe UI',system-ui,sans-serif; }
+.rpg-hud[data-skin=sao] { background:rgba(6,14,26,.88); border:1px solid rgba(110,190,255,.45); box-shadow:0 0 0 1px rgba(110,190,255,.15), 0 0 22px rgba(60,140,220,.25), inset 0 0 18px rgba(60,140,220,.08); color:#dff1ff; font-family:var(--sao-font,'Segoe UI',system-ui,sans-serif); }
 .rpg-hud[data-skin=sao] .hud-head { background:linear-gradient(180deg,rgba(40,90,150,.35),rgba(10,20,36,.2)); border-bottom:1px solid rgba(110,190,255,.35); }
 .rpg-hud[data-skin=sao] .hud-tabs { background:rgba(8,18,32,.6); border-bottom:1px solid rgba(110,190,255,.25); }
 .rpg-hud[data-skin=sao] .hud-tab { color:#8fc3ea; border-radius:14px; margin:3px 2px; }
 .rpg-hud[data-skin=sao] .hud-tab.on { background:rgba(110,190,255,.18); color:#eaf7ff; box-shadow:0 0 8px rgba(110,190,255,.4); }
-.rpg-hud[data-skin=sao] .hud-bar { background:rgba(10,20,36,.7); border:1px solid rgba(110,190,255,.3); border-radius:3px; height:9px; }
-.rpg-hud[data-skin=sao] .hud-bar i { background:linear-gradient(90deg,#3fd0ff,#8fe9c8); box-shadow:0 0 6px rgba(80,220,255,.6); }
-.rpg-hud[data-skin=sao] .hud-bar.hp i { background:linear-gradient(90deg,#4ad17a,#8fe9c8); }
-.rpg-hud[data-skin=sao] .hud-bar.mp i { background:linear-gradient(90deg,#3fa8ff,#8fd0ff); }
+/* Bars are filled by an SVG (see the SAO bar engine above and paintSaoBars() in
+   frontend.ts), which draws its own bevel/outline -- the container itself carries
+   only size, not a background or border of its own. */
+.rpg-hud[data-skin=sao] .hud-bar.sao-svgbar { height:15px; background:none; border:0; border-radius:0; overflow:visible; filter:drop-shadow(0 1px 3px rgba(0,0,0,.4)); }
+.rpg-hud[data-skin=sao] .hud-bar.sao-svgbar.thin { height:9px; margin:2px 0; filter:none; }
+.rpg-hud[data-skin=sao] .hud-bar.sao-svgbar svg { display:block; width:100%; height:100%; }
 .rpg-hud[data-skin=sao] .hud-unit, .rpg-hud[data-skin=sao] .hud-foes { border-color:rgba(110,190,255,.2); }
 .rpg-hud[data-skin=sao] .hud-sec { color:#8fc3ea; letter-spacing:.08em; text-transform:uppercase; font-size:.8em; }
 
 /* No position:fixed here -- each lives inside its own host-positioned float-widget root
  * already (see saoPieceWidget in frontend.ts), so this just fills that root's content box. */
-.sao-vitals, .sao-clock { width:100%; height:100%; box-sizing:border-box; background:rgba(6,14,26,.88); border:1px solid rgba(110,190,255,.45); box-shadow:0 0 0 1px rgba(110,190,255,.15), 0 0 18px rgba(60,140,220,.25), inset 0 0 14px rgba(60,140,220,.08); border-radius:8px; color:#dff1ff; font-family:'Segoe UI',system-ui,sans-serif; padding:10px 12px; cursor:grab; user-select:none; overflow:auto; }
+.sao-vitals, .sao-clock { width:100%; height:100%; box-sizing:border-box; background:rgba(6,14,26,.88); border:1px solid rgba(110,190,255,.45); box-shadow:0 0 0 1px rgba(110,190,255,.15), 0 0 18px rgba(60,140,220,.25), inset 0 0 14px rgba(60,140,220,.08); border-radius:8px; color:#dff1ff; font-family:var(--sao-font,'Segoe UI',system-ui,sans-serif); padding:10px 12px; cursor:grab; user-select:none; overflow:auto; }
 .sao-vitals:active, .sao-clock:active { cursor:grabbing; }
 .sao-vitals .sao-name { font-weight:700; letter-spacing:.04em; color:#eaf7ff; margin-bottom:6px; text-shadow:0 0 8px rgba(110,190,255,.5); }
-.sao-vitals .hud-bar { background:rgba(10,20,36,.7); border:1px solid rgba(110,190,255,.3); border-radius:3px; height:9px; margin:2px 0 6px; }
-.sao-vitals .hud-bar i { background:linear-gradient(90deg,#3fd0ff,#8fe9c8); box-shadow:0 0 6px rgba(80,220,255,.6); }
-.sao-vitals .hud-bar.hp i { background:linear-gradient(90deg,#4ad17a,#8fe9c8); }
-.sao-vitals .hud-bar.mp i { background:linear-gradient(90deg,#3fa8ff,#8fd0ff); }
+.sao-vitals .hud-bar.sao-svgbar { height:15px; background:none; border:0; border-radius:0; overflow:visible; margin:2px 0 6px; filter:drop-shadow(0 1px 3px rgba(0,0,0,.4)); }
+.sao-vitals .hud-bar.sao-svgbar.thin { height:9px; margin:2px 0; filter:none; }
+.sao-vitals .hud-bar.sao-svgbar svg { display:block; width:100%; height:100%; }
 .sao-vitals .hud-line { display:flex; justify-content:space-between; font-size:.86em; color:#bcd9ee; }
 .sao-vitals .hud-sec { color:#8fc3ea; letter-spacing:.08em; text-transform:uppercase; font-size:.78em; margin:8px 0 3px; }
 .sao-vitals .hud-unit { font-size:.86em; margin-bottom:4px; }
@@ -549,6 +599,199 @@ export const PANEL_CSS = `
 .sao-clock-face svg { width:100%; height:100%; }
 .sao-clock-date { margin-top:4px; font-size:.78em; color:#8fc3ea; letter-spacing:.04em; }
 `;
+
+// ---- SAO bar engine --------------------------------------------------------
+// Ported from the original's three SVG bar renderers (stepped "Aincrad" bars,
+// flat arrow-ended "ALfheim" bars, and the newer "Blacksmith" flat bars with a
+// light band near the tip). A bar's pixel size isn't known from a string
+// template, so markup only ever emits an empty, percent/color-tagged
+// container (see saoBarMarkup below); paintSaoBars() in frontend.ts measures
+// each one after layout and fills it in via drawSaoBar(), optionally tweening
+// from the bar's last known percentage (see saoTweenBar in frontend.ts).
+
+export const SAO_PALETTE = { mp: ['#7fd4ff', '#2e8fd6'], meter: ['#d9b6f5', '#8d4fd1'], bondPos: ['#ff9fc4', '#d1427a'], bondNeg: ['#ff8a7a', '#c23b2e'] };
+
+const saoClamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
+/** One hue sweep: green at full, yellow at half, red at empty -- used for HP bars
+ * of every style unless the entity has its own fixed vehicle color. */
+export function saoHpStops(p) {
+  const h = saoClamp(p * 1.1, 0, 110);
+  return [`hsl(${h},84%,64%)`, `hsl(${h},78%,42%)`];
+}
+
+/** Markup for one bar: an empty, measurement-pending container. cls carries the
+ * caller's own styling hook (hp/mp/thin/...); data-pct/-c1/-c2 are the target
+ * fill and its gradient; data-key (optional) lets paintSaoBars() tween this
+ * bar's fill across re-renders instead of snapping straight to the new value. */
+export function saoBarMarkup(cls, pctVal, c1, c2, key) {
+  return `<div class="hud-bar sao-svgbar ${cls}" data-pct="${pctVal}" data-c1="${c1}" data-c2="${c2}"${key ? ` data-key="${esc(key)}"` : ''}></div>`;
+}
+
+let saoSvgUid = 0;
+
+const SAO_SHAPE = { step: 0.60, slope: 2, drop: 0.50, tip: 4, tipy: 0 };
+const SAO_RIM = { grey: '#53565e', greyW: 4, metalW: 2, hi: '#eceadf', lo: '#94918a', slantW: 4, tipSlope: 0.55 };
+const SAO_WELL = 'rgba(36,39,46,0.82)';
+
+// Outline of a closed polygon pushed out by r, corners mitred, except the one at
+// tipIdx, which is cut square to its bisector at distance D from the vertex.
+function saoOffsetPoly(pts, r, tipIdx, D = Infinity) {
+  const n = pts.length;
+  const rad = typeof r === 'function' ? r : () => r;
+  const lines = pts.map((a, i) => {
+    const b = pts[(i + 1) % n];
+    let dx = b[0] - a[0], dy = b[1] - a[1];
+    const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+    const ri = rad(i);
+    return { px: a[0] + dy * ri, py: a[1] - dx * ri, dx, dy };
+  });
+  const meet = (l1, l2) => {
+    const den = l1.dx * l2.dy - l1.dy * l2.dx;
+    if (Math.abs(den) < 1e-9) return [l2.px, l2.py];
+    const t = ((l2.px - l1.px) * l2.dy - (l2.py - l1.py) * l2.dx) / den;
+    return [l1.px + l1.dx * t, l1.py + l1.dy * t];
+  };
+  const out = [];
+  pts.forEach((V, i) => {
+    const prev = lines[(i - 1 + n) % n], cur = lines[i];
+    const A = meet(prev, cur);
+    if (i === tipIdx) {
+      let ux = A[0] - V[0], uy = A[1] - V[1];
+      const dist = Math.hypot(ux, uy) || 1;
+      if (dist > D) {
+        ux /= dist; uy /= dist;
+        const cut = { px: V[0] + ux * D, py: V[1] + uy * D, dx: -uy, dy: ux };
+        out.push(meet(prev, cut), meet(cut, cur));
+        return;
+      }
+    }
+    out.push(A);
+  });
+  return out;
+}
+
+/** The default "Aincrad" style: a stepped bar with a sharp mitred tip and a
+ * grey/metal bevel rim. */
+function saoStepBarSvg(W, H, pctVal, c1, c2) {
+  const m = Math.ceil(SAO_RIM.greyW / 2);
+  const rTop = SAO_RIM.greyW / 2, rSlant = SAO_RIM.slantW / 2;
+  const rise0 = Math.max(0.5, SAO_SHAPE.drop * (H - m * 2));
+  const run0 = Math.min(SAO_SHAPE.tip, rise0 * SAO_RIM.tipSlope);
+  const reach = (rSlant * Math.hypot(run0, rise0) + rTop * run0) / rise0;
+  const mr = Math.ceil(reach) + 1;
+  const x0 = m, y0 = m, w = W - m - mr, h = H - m * 2;
+  if (w <= 2 || h <= 1) return '';
+
+  const stepX = saoClamp(SAO_SHAPE.step * w, 1, w - 2);
+  const slope = Math.min(SAO_SHAPE.slope, Math.max(0, w - stepX - 1));
+  const dropY = y0 + SAO_SHAPE.drop * h;
+  const tipY = y0 + SAO_SHAPE.tipy * h;
+  const tip = Math.min(run0, Math.max(0, w - stepX - slope - 1));
+
+  const pts = [[x0, y0], [x0 + w, y0]];
+  if (tipY > y0 + 0.01) pts.push([x0 + w, tipY]);
+  pts.push([x0 + w - tip, dropY], [x0 + stepX + slope, dropY], [x0 + stepX, y0 + h], [x0, y0 + h]);
+  const tipIdx = tipY > y0 + 0.01 ? 2 : 1;
+  const d = 'M' + pts.map((p) => `${p[0]} ${p[1]}`).join('L') + 'Z';
+
+  const poly = (r) => saoOffsetPoly(pts, r, tipIdx).map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)}`).join(' ');
+  const greyPoly = poly((i) => (i === tipIdx ? rSlant : rTop));
+  const metalPoly = poly(SAO_RIM.metalW / 2);
+
+  const id = 's' + (++saoSvgUid);
+  const f = saoClamp(pctVal, 0, 100) / 100;
+  const fx = x0 + w * f;
+  const topX = fx + slope * f;
+  const botX = Math.max(x0, fx - slope * (1 - f));
+  const fillPoly = pctVal > 0
+    ? `<polygon points="${x0},${y0} ${topX},${y0} ${botX},${y0 + h} ${x0},${y0 + h}" fill="url(#g${id})" clip-path="url(#c${id})"/>`
+    : '';
+
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="none" shape-rendering="geometricPrecision" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="m${id}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${SAO_RIM.hi}"/><stop offset="1" stop-color="${SAO_RIM.lo}"/>
+      </linearGradient>
+      <linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/>
+      </linearGradient>
+      <clipPath id="c${id}"><path d="${d}"/></clipPath>
+    </defs>
+    <polygon points="${greyPoly}" fill="${SAO_RIM.grey}"/>
+    <polygon points="${metalPoly}" fill="url(#m${id})"/>
+    <path d="${d}" fill="${SAO_WELL}"/>
+    ${fillPoly}
+  </svg>`;
+}
+
+/** "ALfheim (Classic)": a flat bar with an arrowhead on the right, outlined in thin silver. */
+function aloBarSvg(W, H, pctVal, c1, c2) {
+  const m = 1;
+  const x0 = m, y0 = m, w = W - m * 2, h = H - m * 2;
+  if (w <= 4 || h <= 1) return '';
+  const tip = Math.min(h * 0.75, w * 0.12);
+  const d = `M${x0} ${y0}H${x0 + w - tip}L${x0 + w} ${y0 + h / 2}L${x0 + w - tip} ${y0 + h}H${x0}Z`;
+  const id = 'a' + (++saoSvgUid);
+  const fx = x0 + w * saoClamp(pctVal, 0, 100) / 100;
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/>
+      </linearGradient>
+      <clipPath id="c${id}"><path d="${d}"/></clipPath>
+    </defs>
+    <path d="${d}" fill="rgba(20,24,30,.62)"/>
+    <rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="rgba(225,228,236,.2)" clip-path="url(#c${id})"/>
+    ${pctVal > 0 ? `<rect x="${x0}" y="${y0}" width="${fx - x0}" height="${h}" fill="url(#g${id})" clip-path="url(#c${id})"/>` : ''}
+    <path d="${d}" fill="none" stroke="rgba(236,236,240,.85)" stroke-width="1" stroke-linejoin="miter"/>
+  </svg>`;
+}
+
+function blkShade(c, amt) {
+  const str = String(c || '').trim();
+  let m = str.match(/^hsl\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)$/i);
+  if (m) return `hsl(${m[1]},${m[2]}%,${saoClamp(parseFloat(m[3]) + amt, 0, 100).toFixed(1)}%)`;
+  m = str.match(/^#([0-9a-f]{6})$/i);
+  if (m) {
+    const n = parseInt(m[1], 16), t = amt >= 0 ? 255 : 0, k = Math.min(1, Math.abs(amt) / 100);
+    const ch = (v) => Math.round(v + (t - v) * k).toString(16).padStart(2, '0');
+    return `#${ch((n >> 16) & 255)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
+  }
+  return str;
+}
+
+/** "ALfheim (New)": a flat solid fill with a lighter band near its end, a soft top
+ * sheen, and a thin light outline. Square ends. */
+function blkBarSvg(W, H, pctVal, c1, c2) {
+  if (W < 4 || H < 2) return '';
+  const id = 'k' + (++saoSvgUid);
+  const fw = (W - 1) * saoClamp(pctVal, 0, 100) / 100;
+  const base = blkShade(c2, 5), light = blkShade(base, 9);
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="f${id}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="${base}"/><stop offset=".72" stop-color="${base}"/>
+        <stop offset=".725" stop-color="${light}"/><stop offset="1" stop-color="${light}"/></linearGradient>
+      <linearGradient id="s${id}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="rgba(255,255,255,.28)"/><stop offset=".5" stop-color="rgba(255,255,255,0)"/>
+        <stop offset="1" stop-color="rgba(0,0,0,.12)"/></linearGradient>
+    </defs>
+    <rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" fill="rgba(205,222,238,.12)"/>
+    ${fw > 0 ? `<rect x=".5" y=".5" width="${fw}" height="${H - 1}" fill="url(#f${id})"/>
+    <rect x=".5" y=".5" width="${fw}" height="${H - 1}" fill="url(#s${id})"/>` : ''}
+    <rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" fill="none" stroke="rgba(225,235,245,.42)" stroke-width="1"/>
+  </svg>`;
+}
+
+/** Draws one bar's SVG at its real pixel size for the chosen style. Called from
+ * frontend.ts's paintSaoBars() once each .sao-svgbar container has been measured. */
+export function drawSaoBar(style, W, H, pctVal, c1, c2) {
+  if (!W || !H) return '';
+  if (style === 'alo') return aloBarSvg(W, H, pctVal, c1, c2);
+  if (style === 'blk') return blkBarSvg(W, H, pctVal, c1, c2);
+  return saoStepBarSvg(W, H, pctVal, c1, c2);
+}
 
 export function pct(curr, max) {
   const c = Number.parseFloat(curr), m = Number.parseFloat(max);
@@ -570,21 +813,42 @@ export function statsGrid(stats = {}) {
   return `<div class="hud-stats"><div class="row3">${statBox('ATK', stats.atk)}${statBox('MATK', stats.matk)}${statBox('DEF', stats.def)}</div><div class="row2">${statBox('SATK', stats.satk)}${statBox('SDEF', stats.sdef)}</div></div>`;
 }
 
-function bar(label, curr, max, cls = '', color = '') {
+function bar(label, curr, max, cls = '', color = '', sao) {
   const p = pct(curr, max);
-  return `<div class="hud-line"><span>${esc(label)}</span><span>${esc(curr)} / ${esc(max)}</span></div><div class="hud-bar ${cls}"><i style="width:${p}%;${color ? `background:${color};` : ''}"></i></div>`;
+  const line = `<div class="hud-line"><span>${esc(label)}</span><span>${esc(curr)} / ${esc(max)}</span></div>`;
+  if (sao) {
+    const [c1, c2] = sao.stops || (color ? [color, color] : ['#7fd4ff', '#2e8fd6']);
+    return `${line}${saoBarMarkup(cls, p, c1, c2, sao.key)}`;
+  }
+  return `${line}<div class="hud-bar ${cls}"><i style="width:${p}%;${color ? `background:${color};` : ''}"></i></div>`;
 }
 
-export function barsHtml(vm) {
+// keyPrefix keeps the Console's and the Vitals card's tween state independent: both
+// show the same player's HP/MP (one widget each, with its own geometry), and a bar key
+// is how paintSaoBars() in frontend.ts remembers a bar's last percentage across
+// re-renders to tween from -- two different physical bars sharing one key would
+// fight over that single piece of memory and starve each other's animation frames.
+export function barsHtml(vm, keyPrefix = '') {
+  const sao = vm.skin === 'sao';
+  const name = vm.ent?.name || 'player';
   const hpColor = vm.vehicleColor || '';
-  let html = bar(vm.hpLabel, vm.hp.curr, vm.hp.max, 'hp', hpColor);
-  html += bar(vm.energy.label, vm.energy.curr, vm.energy.max, 'mp');
+  const hpStops = hpColor ? [hpColor, hpColor] : saoHpStops(pct(vm.hp.curr, vm.hp.max));
+  let html = bar(vm.hpLabel, vm.hp.curr, vm.hp.max, 'hp', hpColor, sao && { stops: hpStops, key: `${keyPrefix}${name}:hp` });
+  html += bar(vm.energy.label, vm.energy.curr, vm.energy.max, 'mp', '', sao && { stops: SAO_PALETTE.mp, key: `${keyPrefix}${name}:mp` });
   if (vm.bond !== null && vm.bond !== undefined) {
     const value = Math.min(101, Number(vm.bond) || 0);
-    html += `<div class="hud-line"><span style="color:${value < 0 ? '#ff5252' : '#f06292'}">❤ Bond</span><span>${value >= 101 ? '∞' : esc(value)}/100</span></div><div class="hud-bar thin"><i style="width:${value >= 101 ? 100 : Math.min(100, Math.abs(value))}%;background:${value < 0 ? '#ff5252' : '#f06292'}"></i></div>`;
+    const negative = value < 0;
+    const p = value >= 101 ? 100 : Math.min(100, Math.abs(value));
+    const line = `<div class="hud-line"><span style="color:${negative ? '#ff5252' : '#f06292'}">❤ Bond</span><span>${value >= 101 ? '∞' : esc(value)}/100</span></div>`;
+    html += sao
+      ? `${line}${saoBarMarkup('thin', p, ...(negative ? SAO_PALETTE.bondNeg : SAO_PALETTE.bondPos), `${keyPrefix}${name}:bond`)}`
+      : `${line}<div class="hud-bar thin"><i style="width:${p}%;background:${negative ? '#ff5252' : '#f06292'}"></i></div>`;
   }
   for (const meter of vm.meters || []) {
-    html += `<div class="hud-line"><span>${esc(meter.name)}</span><span>${esc(meter.curr)} / ${esc(meter.max)}</span></div><div class="hud-bar thin"><i style="width:${pct(meter.curr, meter.max)}%;background:#7e57c2"></i></div>`;
+    const line = `<div class="hud-line"><span>${esc(meter.name)}</span><span>${esc(meter.curr)} / ${esc(meter.max)}</span></div>`;
+    html += sao
+      ? `${line}${saoBarMarkup('thin', pct(meter.curr, meter.max), ...SAO_PALETTE.meter, `${keyPrefix}${name}:meter:${meter.name}`)}`
+      : `${line}<div class="hud-bar thin"><i style="width:${pct(meter.curr, meter.max)}%;background:#7e57c2"></i></div>`;
   }
   return html;
 }
@@ -653,23 +917,36 @@ export function itemList(items, emptyText) {
   }).join('');
 }
 
-export function miniUnits(list, { title, cls = '', jumpType, emptyText, indexOf }) {
+export function miniUnits(list, { title, cls = '', jumpType, emptyText, indexOf, skin, keyPrefix = '' }) {
+  const sao = skin === 'sao';
   const rows = (list || []).map((unit, i) => {
     const t = unit?.vehicle?.active ? unit.vehicle : unit;
     const veh = ['car', 'ship'].includes(String(t.type || '').toLowerCase());
     const eLabel = veh ? 'EN' : 'MP';
     const eCurr = (veh ? t.en_curr ?? t.mp_curr : t.mp_curr ?? t.en_curr) ?? 0, eMax = (veh ? t.en_max ?? t.mp_max : t.mp_max ?? t.en_max) ?? 0;
+    const hpColor = unit?.vehicle?.active ? '#AB47BC' : cls === 'foe' ? '#d32f2f' : '#4caf50';
+    const key = `${keyPrefix}${cls || 'unit'}:${esc(t.name || unit.name || i)}`;
+    const hpBar = sao
+      ? saoBarMarkup('thin', pct(t.hp_curr, t.hp_max), ...(unit?.vehicle?.active ? SAO_PALETTE.vehicle : saoHpStops(pct(t.hp_curr, t.hp_max))), `${key}:hp`)
+      : `<div class="hud-bar thin" style="margin:2px 0"><i style="width:${pct(t.hp_curr, t.hp_max)}%;background:${hpColor}"></i></div>`;
+    const eBar = sao
+      ? saoBarMarkup('thin', pct(eCurr, eMax), ...SAO_PALETTE.mp, `${key}:mp`)
+      : `<div class="hud-bar thin" style="margin:2px 0"><i style="width:${pct(eCurr, eMax)}%;background:var(--hud-mp)"></i></div>`;
     return `<div class="hud-unit"><div class="top"><span class="rpg-jump" data-jump="${esc(indexOf(i))}">${esc(t.name || unit.name || 'Unit')}</span><span>HP ${esc(t.hp_curr ?? 0)}/${esc(t.hp_max ?? 0)} · ${eLabel} ${esc(eCurr)}/${esc(eMax)}</span></div>
-      <div class="hud-bar thin" style="margin:2px 0"><i style="width:${pct(t.hp_curr, t.hp_max)}%;background:${unit?.vehicle?.active ? '#AB47BC' : cls === 'foe' ? '#d32f2f' : '#4caf50'}"></i></div>
-      <div class="hud-bar thin" style="margin:2px 0"><i style="width:${pct(eCurr, eMax)}%;background:var(--hud-mp)"></i></div></div>`;
+      ${hpBar}
+      ${eBar}</div>`;
   }).join('');
   return `<div class="hud-sec ${cls}">${esc(title)}</div>${rows || `<div class="empty">${esc(emptyText)}</div>`}`;
 }
 
-export function hostiles(enemies, indexOf) {
+export function hostiles(enemies, indexOf, skin, keyPrefix = '') {
   if (!enemies?.length) return '';
+  const sao = skin === 'sao';
   return `<div class="hud-foes"><div class="hud-sec foe">⚔️ Active Hostiles</div>${enemies.map((enemy, i) => {
     const t = enemy?.vehicle?.active ? enemy.vehicle : enemy;
-    return `<div style="margin-bottom:6px"><div style="display:flex;justify-content:space-between;color:#aaa"><span class="rpg-jump" data-jump="${esc(indexOf(i))}">${esc(t.name || 'Enemy')}</span><span>${esc(t.hp_curr ?? 0)}/${esc(t.hp_max ?? 0)}</span></div><div class="hud-bar thin" style="margin:2px 0"><i style="width:${pct(t.hp_curr, t.hp_max)}%;background:${enemy?.vehicle?.active ? '#AB47BC' : '#d32f2f'}"></i></div></div>`;
+    const hpBar = sao
+      ? saoBarMarkup('thin', pct(t.hp_curr, t.hp_max), ...(enemy?.vehicle?.active ? SAO_PALETTE.vehicle : saoHpStops(pct(t.hp_curr, t.hp_max))), `${keyPrefix}foe:${esc(t.name || i)}:hp`)
+      : `<div class="hud-bar thin" style="margin:2px 0"><i style="width:${pct(t.hp_curr, t.hp_max)}%;background:${enemy?.vehicle?.active ? '#AB47BC' : '#d32f2f'}"></i></div>`;
+    return `<div style="margin-bottom:6px"><div style="display:flex;justify-content:space-between;color:#aaa"><span class="rpg-jump" data-jump="${esc(indexOf(i))}">${esc(t.name || 'Enemy')}</span><span>${esc(t.hp_curr ?? 0)}/${esc(t.hp_max ?? 0)}</span></div>${hpBar}</div>`;
   }).join('')}</div>`;
 }

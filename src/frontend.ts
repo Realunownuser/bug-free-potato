@@ -2,7 +2,7 @@ import { advanceWorldTime, buildPipeString, defaultRpgState, normalizeBondName, 
 import { setupNotes } from './notes.js';
 import { setupLore } from './lore.js';
 import { setupLog } from './log.js';
-import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct, fogStarGlyph, sysIcon, emblemLayersHtml, emblemBackground, emblemEditorHtml, EMBLEM_SHAPES, EMBLEM_SLIDERS, EMBLEM_LAYER_DEFAULT, EMBLEM_BUILTIN_DEFAULT, EMBLEM_MAX, saoVitalsHtml, saoClockHtml } from './panel';
+import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct, fogStarGlyph, sysIcon, emblemLayersHtml, emblemBackground, emblemEditorHtml, EMBLEM_SHAPES, EMBLEM_SLIDERS, EMBLEM_LAYER_DEFAULT, EMBLEM_BUILTIN_DEFAULT, EMBLEM_MAX, saoVitalsHtml, saoClockHtml, SAO_BAR_STYLES, normalizeSaoBarStyle, SAO_FONT_OPTIONS, normalizeSaoFont, saoFontStack, saoWebfontHref, drawSaoBar } from './panel';
 
 /** The minimized widget's size, per skin: a narrow edge-tab shape for Classic/System
  * (matching the original's docked tab), a round orb only for Gray Fog (matching
@@ -27,6 +27,25 @@ function ensureFogWebfont() {
     link.rel = 'stylesheet';
     link.href = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=EB+Garamond:wght@400;500;600&family=Grenze+Gotisch:wght@500;600&display=swap';
     document.head.appendChild(link);
+  } catch { /* no network access in this host; the font-family fallbacks still apply */ }
+}
+
+/** SAO's font is user-selectable (unlike Fog's fixed pairing above), so this re-points
+ * one shared <link> to whichever Google Fonts family the current choice needs -- or
+ * leaves it alone if the choice needs no fetch (the system sans, or "custom" with
+ * nothing typed in yet). */
+function ensureSaoWebfont(href) {
+  if (!href || typeof document === 'undefined') return;
+  try {
+    let link = document.getElementById('rpg-sao-webfont');
+    if (link && link.getAttribute('href') === href) return;
+    if (!link) {
+      link = document.createElement('link');
+      link.id = 'rpg-sao-webfont';
+      link.rel = 'stylesheet';
+      document.head.appendChild(link);
+    }
+    link.href = href;
   } catch { /* no network access in this host; the font-family fallbacks still apply */ }
 }
 
@@ -228,9 +247,47 @@ export function setup(ctx) {
   }
   function renderSaoSatellites() {
     if (normalizeSkin(theme) !== 'sao' || !state) return;
+    const font = saoFontStack(saoFont, saoCustomFont);
     const vm = viewModel('sao');
-    if (saoVitalsRoot) saoVitalsRoot.innerHTML = saoVitalsHtml(vm, state);
-    if (saoClockRoot) saoClockRoot.innerHTML = saoClockHtml(vm);
+    if (saoVitalsRoot) { saoVitalsRoot.innerHTML = saoVitalsHtml(vm, state); saoVitalsRoot.style.setProperty('--sao-font', font); paintSaoBars(saoVitalsRoot); }
+    if (saoClockRoot) { saoClockRoot.innerHTML = saoClockHtml(vm); saoClockRoot.style.setProperty('--sao-font', font); }
+  }
+
+  // A bar's pixel size isn't known from a string template, so saoBarMarkup() (panel.ts)
+  // only ever emits an empty, percent/color-tagged container; this measures each one
+  // after layout and fills it in via drawSaoBar(), tweening from the bar's last known
+  // percentage (keyed by data-key, which survives the element itself being torn down
+  // and recreated on every re-render) rather than snapping straight to the new value.
+  const saoLastPct = new Map();
+  const saoTweenTokens = new Map();
+  function paintSaoBars(container) {
+    if (!container) return;
+    const bars = [...container.querySelectorAll('.sao-svgbar')];
+    if (!bars.length) return;
+    const animate = saoAnimate && !(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const sizes = bars.map((el) => { const q = el.getBoundingClientRect(); return { W: Math.round(q.width * 100) / 100, H: Math.round(q.height * 100) / 100 }; });
+    bars.forEach((el, i) => {
+      const { W, H } = sizes[i];
+      const target = Math.min(100, Math.max(0, Number.parseFloat(el.dataset.pct || '0')));
+      const c1 = el.dataset.c1, c2 = el.dataset.c2, key = el.dataset.key;
+      const draw = (p) => { el.innerHTML = drawSaoBar(saoBarStyle, W, H, p, c1, c2); };
+      if (!animate || !key) { draw(target); if (key) saoLastPct.set(key, target); return; }
+      const from = saoLastPct.has(key) ? saoLastPct.get(key) : target;
+      if (Math.abs(from - target) < 0.4) { saoLastPct.set(key, target); draw(target); return; }
+      const token = (saoTweenTokens.get(key) || 0) + 1; // supersede any running tween for this bar
+      saoTweenTokens.set(key, token);
+      const t0 = performance.now(), dur = 420;
+      const ease = (x) => 1 - (1 - x) ** 3;
+      const step = (now) => {
+        if (saoTweenTokens.get(key) !== token || !el.isConnected) return;
+        const k = Math.min(1, (now - t0) / dur);
+        const v = from + (target - from) * ease(k);
+        saoLastPct.set(key, v);
+        draw(v);
+        if (k < 1) requestAnimationFrame(step); else saoLastPct.set(key, target);
+      };
+      requestAnimationFrame(step);
+    });
   }
 
   // ---- Log / Lore / Notes live inside the HUD as tabs ----
@@ -265,6 +322,10 @@ export function setup(ctx) {
   let compact = false;
   let showFloatWidget = false;
   let sysBigSlot = 'name'; // System/Fog: the big slot shows the character name, or an analog clock
+  let saoBarStyle = 'sao'; // SAO skin: Aincrad stepped bars, or ALfheim's "Classic"/"New" flat bars
+  let saoFont = 'exo';
+  let saoCustomFont = '';
+  let saoAnimate = true; // SAO skin: bar-fill tweening
   let blockedBonds = [];
   let editing = false;
   let rawEditing = false;
@@ -288,7 +349,11 @@ export function setup(ctx) {
     const skin = normalizeSkin(theme);
     const emblemButton = skin !== 'classic' ? `<div class="rpg-actions"><button type="button" data-emblem-open>Background images…</button></div>` : '';
     const bigSlotField = skin !== 'classic' ? `<label class="rpg-field"><span>Big slot</span><select data-sys-bigslot><option value="name" ${sysBigSlot === 'clock' ? '' : 'selected'}>Character name</option><option value="clock" ${sysBigSlot === 'clock' ? 'selected' : ''}>Analog clock</option></select></label>` : '';
-    return `<section><h3>HUD preferences</h3><div class="rpg-grid"><label class="rpg-field"><span>Visual style</span><select data-hud-theme>${SKINS.map(([value, label]) => `<option value="${value}" ${normalizeSkin(theme) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label><input type="checkbox" data-compact ${compact ? 'checked' : ''}> Compact layout</label>${bigSlotField}</div><label><input type="checkbox" data-inject ${autoInject ? 'checked' : ''}> Add RPG state to generation prompt</label>${emblemButton}<p class="muted">Preferences are saved to your Lumiverse user storage. State is read from the latest assistant message containing &lt;rpg_state&gt;.</p><div class="rpg-actions"><button type="button" data-export-settings>Export settings</button><button type="button" data-import-settings>Import settings</button><button type="button" data-reset-settings>Reset preferences</button><button type="button" data-reset-layout>Reset panel size &amp; position</button></div><label class="rpg-field"><span>Transfer code</span><textarea data-settings-code rows="3" spellcheck="false" placeholder="Paste an RPGHUD-1 transfer code here"></textarea></label>${blockedBonds.length ? `<details><summary>Ignored historical bonds (${blockedBonds.length})</summary><ul>${blockedBonds.map((name, index) => `<li>${escapeHtml(name)} <button type="button" data-unblock-bond="${index}" ${!state?.chatId ? 'disabled' : ''}>Unblock</button></li>`).join('')}</ul></details>` : ''}</section>`;
+    const saoFields = skin === 'sao' ? `<label class="rpg-field"><span>Bar style</span><select data-sao-barstyle>${SAO_BAR_STYLES.map(([value, label]) => `<option value="${value}" ${normalizeSaoBarStyle(saoBarStyle) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+      <label class="rpg-field"><span>Font</span><select data-sao-font>${SAO_FONT_OPTIONS.map(([value, label]) => `<option value="${value}" ${normalizeSaoFont(saoFont) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+      ${normalizeSaoFont(saoFont) === 'custom' ? `<label class="rpg-field"><span>Custom font name</span><input type="text" data-sao-customfont value="${escapeHtml(saoCustomFont)}" placeholder="A Google Fonts family, e.g. Orbitron"></label>` : ''}
+      <label><input type="checkbox" data-sao-animate ${saoAnimate ? 'checked' : ''}> Animate bar fills</label>` : '';
+    return `<section><h3>HUD preferences</h3><div class="rpg-grid"><label class="rpg-field"><span>Visual style</span><select data-hud-theme>${SKINS.map(([value, label]) => `<option value="${value}" ${normalizeSkin(theme) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label><input type="checkbox" data-compact ${compact ? 'checked' : ''}> Compact layout</label>${bigSlotField}${saoFields}</div><label><input type="checkbox" data-inject ${autoInject ? 'checked' : ''}> Add RPG state to generation prompt</label>${emblemButton}<p class="muted">Preferences are saved to your Lumiverse user storage. State is read from the latest assistant message containing &lt;rpg_state&gt;.</p><div class="rpg-actions"><button type="button" data-export-settings>Export settings</button><button type="button" data-import-settings>Import settings</button><button type="button" data-reset-settings>Reset preferences</button><button type="button" data-reset-layout>Reset panel size &amp; position</button></div><label class="rpg-field"><span>Transfer code</span><textarea data-settings-code rows="3" spellcheck="false" placeholder="Paste an RPGHUD-1 transfer code here"></textarea></label>${blockedBonds.length ? `<details><summary>Ignored historical bonds (${blockedBonds.length})</summary><ul>${blockedBonds.map((name, index) => `<li>${escapeHtml(name)} <button type="button" data-unblock-bond="${index}" ${!state?.chatId ? 'disabled' : ''}>Unblock</button></li>`).join('')}</ul></details>` : ''}</section>`;
   }
 
   const textLines = (value) => (value ?? []).map((item) => typeof item === 'object' ? item.name ?? '' : item).join('\n');
@@ -735,9 +800,10 @@ export function setup(ctx) {
   }
   function partyTabHtml() {
     const manage = `<details class="hud-adjust" data-manage ${manageOpen ? 'open' : ''}><summary>Manage roster &amp; adjust values</summary>${state.vehicle?.active ? interactiveEntityCard(state.vehicle, 'vehicle', savePending) : ''}${entityGroup('Party', 'party', state.party, savePending)}${entityGroup('Enemies', 'enemies', state.enemies, savePending)}${entityGroup('NPCs', 'npcs', state.npcs, savePending)}</details>`;
-    return miniUnits(state.party, { title: '🛡️ Party', emptyText: 'No party members', indexOf: partyIndex('party') })
+    const skin = normalizeSkin(theme);
+    return miniUnits(state.party, { title: '🛡️ Party', emptyText: 'No party members', indexOf: partyIndex('party'), skin })
       + '<div style="border-top:1px solid #444;margin:8px 0"></div>'
-      + miniUnits(state.npcs, { title: '👤 NPCs', cls: 'npc', emptyText: 'No NPCs', indexOf: partyIndex('npcs') }) + manage;
+      + miniUnits(state.npcs, { title: '👤 NPCs', cls: 'npc', emptyText: 'No NPCs', indexOf: partyIndex('npcs'), skin }) + manage;
   }
   function settingsHtml() {
     const composerReady = Boolean(typeof ctx.composer?.getState === 'function' && typeof ctx.composer?.insertText === 'function' && Number(ctx.host?.capabilities?.['composer-v1']) >= 1 && ctx.composer.getState().mounted);
@@ -858,12 +924,13 @@ export function setup(ctx) {
       ${notices ? `<div class="hud-notices">${notices}</div>` : ''}
       ${tabStrip(layout.tab)}
       <div class="hud-body" style="height:${layout.bodyH}px">${bodyHtml(vm)}</div>
-      ${hostiles(state.enemies, partyIndex('enemies'))}${footerHtml()}${emblemEditorMarkup}`;
+      ${hostiles(state.enemies, partyIndex('enemies'), skin)}${footerHtml()}${emblemEditorMarkup}`;
   }
   function render() {
     const skin = normalizeSkin(theme);
     root.dataset.skin = skin;
     if (skin === 'fog') ensureFogWebfont();
+    if (skin === 'sao') { ensureSaoWebfont(saoWebfontHref(saoFont, saoCustomFont)); root.style.setProperty('--sao-font', saoFontStack(saoFont, saoCustomFont)); }
     syncSaoWidgets();
     renderSaoSatellites();
     if (layout.minimized) {
@@ -893,6 +960,7 @@ export function setup(ctx) {
         applyEmblem(root);
         if (emblemEditOpen) bindEmblemEditor(root);
       }
+      if (skin === 'sao') paintSaoBars(root);
       const body = root.querySelector('.hud-body'); if (body) body.scrollTop = bodyScroll;
       const tabs = root.querySelector('.hud-tabs'); if (tabs) tabs.scrollLeft = tabScroll;
     } else {
@@ -1224,6 +1292,25 @@ export function setup(ctx) {
       render();
       ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget });
     });
+    root.querySelector('[data-sao-barstyle]')?.addEventListener('change', (event) => {
+      saoBarStyle = normalizeSaoBarStyle(event.currentTarget.value);
+      render();
+      ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget, saoBarStyle });
+    });
+    root.querySelector('[data-sao-font]')?.addEventListener('change', (event) => {
+      saoFont = normalizeSaoFont(event.currentTarget.value);
+      render();
+      ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget, saoFont });
+    });
+    root.querySelector('[data-sao-customfont]')?.addEventListener('change', (event) => {
+      saoCustomFont = event.currentTarget.value;
+      render();
+      ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget, saoFont, saoCustomFont });
+    });
+    root.querySelector('[data-sao-animate]')?.addEventListener('change', (event) => {
+      saoAnimate = event.currentTarget.checked;
+      ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget, saoAnimate });
+    });
     root.querySelector('[data-export-settings]')?.addEventListener('click', () => {
       const code = `RPGHUD-1:${btoa(JSON.stringify({ theme, compact, autoInject, showFloatWidget }))}`;
       const field = root.querySelector('[data-settings-code]');
@@ -1266,7 +1353,7 @@ export function setup(ctx) {
 
   const unsubBackend = ctx.onBackendMessage((payload) => {
     if (payload?.type === 'state') { state = payload.state ? { ...payload.state, chatId: payload.chatId, messageId: payload.messageId } : null; rawBlock = payload.rawBlock || null; diagnostics = payload.diagnostics || []; listChanges = payload.changes || []; changeKey = payload.changeKey || null; truncatedBlock = Boolean(payload.truncated); scanDebug = payload.found ? null : { ...(payload.scanDebug || {}), chatId: payload.chatId, messageCount: payload.messageCount }; error = payload.found ? '' : 'No RPG state block found in this chat.'; editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; pendingManualChanges = null; savePending = false; weekdayPending = false; restoringDescription = null; confirmAction = null; notice = ''; render(); }
-    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); sysBigSlot = payload.settings?.sysBigSlot === 'clock' ? 'clock' : 'name'; emblemLayersSetting = payload.settings?.emblemLayers && typeof payload.settings.emblemLayers === 'object' ? payload.settings.emblemLayers : emblemLayersSetting; saoPosSetting = payload.settings?.saoPos && typeof payload.settings.saoPos === 'object' ? payload.settings.saoPos : saoPosSetting; if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
+    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); sysBigSlot = payload.settings?.sysBigSlot === 'clock' ? 'clock' : 'name'; saoBarStyle = normalizeSaoBarStyle(payload.settings?.saoBarStyle); saoFont = normalizeSaoFont(payload.settings?.saoFont); saoCustomFont = typeof payload.settings?.saoCustomFont === 'string' ? payload.settings.saoCustomFont : saoCustomFont; saoAnimate = payload.settings?.saoAnimate !== false; emblemLayersSetting = payload.settings?.emblemLayers && typeof payload.settings.emblemLayers === 'object' ? payload.settings.emblemLayers : emblemLayersSetting; saoPosSetting = payload.settings?.saoPos && typeof payload.settings.saoPos === 'object' ? payload.settings.saoPos : saoPosSetting; if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
     if (payload?.type === 'saved') { editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; savePending = false; notice = 'State saved to the latest assistant message.'; render(); }
     if (payload?.type === 'history_cleanup_available') { pendingCleanup = { chatId: payload.chatId, bonds: payload.bonds || [], timers: payload.timers || [] }; confirmCleanup = false; cleanupPending = false; render(); }
     if (payload?.type === 'history_scrubbed') { pendingCleanup = null; confirmCleanup = false; cleanupPending = false; notice = `Cleaned ${payload.changed || 0} earlier message(s) and swipe(s).`; render(); }

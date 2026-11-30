@@ -476,6 +476,10 @@ export function setup() {
       if (typeof payload.autoInject === 'boolean') settings.autoInject = payload.autoInject;
       if (typeof payload.showFloatWidget === 'boolean') settings.showFloatWidget = payload.showFloatWidget;
       if (['name', 'clock'].includes(payload.sysBigSlot)) settings.sysBigSlot = payload.sysBigSlot;
+      if (['sao', 'alo', 'blk'].includes(payload.saoBarStyle)) settings.saoBarStyle = payload.saoBarStyle;
+      if (['sans', 'squarish', 'saira', 'teko', 'exo', 'custom'].includes(payload.saoFont)) settings.saoFont = payload.saoFont;
+      if (typeof payload.saoCustomFont === 'string') settings.saoCustomFont = payload.saoCustomFont.replace(/[^A-Za-z0-9 ]/g, '').slice(0, 40);
+      if (typeof payload.saoAnimate === 'boolean') settings.saoAnimate = payload.saoAnimate;
       await spindle.userStorage.setJson('settings.json', settings, userId ? { userId } : {});
       spindle.sendToFrontend({ type: 'settings', settings }, userId);
     }
