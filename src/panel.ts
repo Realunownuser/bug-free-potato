@@ -424,9 +424,9 @@ export const PANEL_CSS = `
    skins -- it renders a completely different layout: an icon beside every
    bar and stat label, and the bars grouped in one bordered box with the
    stats (also icon-led) in a second box beside it. */
-.rpg-hud[data-skin=system] .sys-svg, .rpg-hud[data-skin=fog] .sys-svg { fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; width:13px; height:13px; vertical-align:-.15em; flex:0 0 auto; }
+.rpg-hud[data-skin=system] .sys-svg, .rpg-hud[data-skin=fog] .sys-svg, .rpg-hud[data-skin=sao] .sys-svg { fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; width:13px; height:13px; vertical-align:-.15em; flex:0 0 auto; }
 .rpg-hud[data-skin=fog] .sys-svg { stroke-width:1.4; }
-.rpg-hud[data-skin=system] .hud-foot .sys-svg, .rpg-hud[data-skin=fog] .hud-foot .sys-svg { width:16px; height:16px; filter:drop-shadow(0 0 3px var(--sg)); }
+.rpg-hud[data-skin=system] .hud-foot .sys-svg, .rpg-hud[data-skin=fog] .hud-foot .sys-svg, .rpg-hud[data-skin=sao] .hud-foot .sys-svg { width:16px; height:16px; filter:drop-shadow(0 0 3px rgba(110,190,255,.6)); }
 .rpg-hud[data-skin=system] .sys-panels, .rpg-hud[data-skin=fog] .sys-panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin-bottom:8px; }
 .rpg-hud[data-skin=system] .sys-box, .rpg-hud[data-skin=fog] .sys-box { border:1px solid rgba(143,208,255,.42); padding:7px 10px; background:rgba(90,170,255,.06); min-width:0; border-radius:0; }
 .rpg-hud[data-skin=fog] .sys-box { border-color:rgba(205,208,218,.32); background:rgba(14,14,18,.38); }
