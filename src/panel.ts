@@ -200,20 +200,28 @@ function statusLine(vm) {
 
 const indicator = (vm) => `<span id="hud-indicator" title="${esc(vm.indicatorTitle || '')}" class="hud-dot" style="background:${vm.indicatorColor}"></span>`;
 
-export function topHtml(vm) {
+/** Just the draggable top strip: name/character picker, status dot, minimize button. No bars or stats. */
+export function headHtml(vm) {
   if (vm.skin === 'system' || vm.skin === 'fog') {
     const kind = vm.isVehicle ? 'VEHICLE' : ({ player: 'PLAYER', party: 'PARTY', npc: 'NPC', enemy: 'ENEMY' }[vm.type] || '');
+    return `<div class="hud-head" data-drag><span class="sys-kind">${kind}</span><div class="sys-plate">STATUS</div><div class="ctl">${indicator(vm)}<button type="button" id="hud-min" title="Minimize">_</button></div></div>`;
+  }
+  return `<div class="hud-head" data-drag><div class="who"><span style="font-size:1.2em">${vm.icon}</span><select id="hud-char" title="Switch character" style="color:${vm.headerColor}">${vm.charOptions}</select></div><div class="ctl">${indicator(vm)}<button type="button" id="hud-min" title="Minimize">_</button></div></div>`;
+}
+
+export function topHtml(vm) {
+  if (vm.skin === 'system' || vm.skin === 'fog') {
     const rows = [['LOCATION', esc(vm.location || 'Unknown'), '']];
     const t = vm.time || {};
     rows.push(['TIME', `${vm.weekday ? `${esc(vm.weekday)}, ` : ''}${esc(t.month ?? '???')} ${esc(t.day ?? '')}${t.year ? `, ${esc(t.year)}` : ''} · ${esc(t.clock || '??:??')}`, '']);
     if (t.weather && !/^unknown$/i.test(String(t.weather))) rows.push(['WEATHER', esc(t.weather), '']);
     if (vm.combat?.active) rows.push(['COMBAT', `Round ${esc(vm.combat.round ?? 1)}`, 'bad']);
     rows.push(['CONDITION', vm.status.length ? vm.status.map(esc).join(', ') : 'Healthy', vm.status.length ? 'bad' : 'ok']);
-    return `<div class="hud-head" data-drag><span class="sys-kind">${kind}</span><div class="sys-plate">STATUS</div><div class="ctl">${indicator(vm)}<button type="button" id="hud-min" title="Minimize">_</button></div></div>
+    return `${headHtml(vm)}
       <div class="sys-hero"><div class="sys-big"><select id="hud-char" title="Switch character">${vm.charOptions}</select></div><div class="sys-rule"></div><div class="sys-info">${rows.map(([k, v, c]) => `<span class="k">${k}:</span><span class="v ${c}">${v}</span>`).join('')}</div></div>
       ${barsHtml(vm)}${statsGrid(vm.stats)}`;
   }
-  return `<div class="hud-head" data-drag><div class="who"><span style="font-size:1.2em">${vm.icon}</span><select id="hud-char" title="Switch character" style="color:${vm.headerColor}">${vm.charOptions}</select></div><div class="ctl">${indicator(vm)}<button type="button" id="hud-min" title="Minimize">_</button></div></div>
+  return `${headHtml(vm)}
     ${infoBox(vm)}${statusLine(vm)}${barsHtml(vm)}${statsGrid(vm.stats)}`;
 }
 

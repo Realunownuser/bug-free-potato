@@ -2,7 +2,7 @@ import { advanceWorldTime, buildPipeString, defaultRpgState, normalizeBondName, 
 import { setupNotes } from './notes.js';
 import { setupLore } from './lore.js';
 import { setupLog } from './log.js';
-import { PANEL_CSS, SKINS, normalizeSkin, topHtml, tabStrip, itemList, miniUnits, hostiles, pct } from './panel';
+import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct } from './panel';
 
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -434,7 +434,6 @@ export function setup(ctx) {
     return `<h3>⚙️ Settings</h3>${tools}${settingsControls()}`;
   }
   function bodyHtml(vm) {
-    if (settingsOpen) return settingsHtml();
     const ent = vm.ent;
     switch (layout.tab) {
       case 'party': return partyTabHtml();
@@ -486,11 +485,20 @@ export function setup(ctx) {
         ${notice ? `<div class="hud-notice">${escapeHtml(notice)}</div>` : ''}<div class="hud-body" style="height:${layout.bodyH}px">${settingsOpen ? settingsHtml() : `<p>${escapeHtml(error || 'No RPG state found in the latest assistant messages.')}</p><p class="muted">Ask the model to end each reply with an &lt;rpg_state&gt; block, then press ↻.</p>${scanDebugHtml()}`}</div>${footerHtml()}`;
     }
     const vm = viewModel(skin);
+    if (settingsOpen) {
+      // Settings has nothing to do with the character header/bars/stats/tabs below, and
+      // those were eating half the panel's height and leaving settings squeezed into
+      // whatever was left (unusable on a small/compact widget). Show just the drag bar,
+      // then let settings take the rest of the panel at its natural height.
+      return `${headHtml(vm)}
+        <div class="hud-body" style="height:auto">${settingsHtml()}</div>
+        ${footerHtml()}`;
+    }
     const notices = noticesHtml();
     return `${topHtml(vm)}
       <details class="hud-adjust" data-adjust ${adjustOpen ? 'open' : ''}><summary>Adjust ${escapeHtml(vm.ent.name || 'player')}</summary>${entityControls(vm.ent, vm.isVehicle ? 'vehicle' : viewRef, savePending)}</details>
       ${notices ? `<div class="hud-notices">${notices}</div>` : ''}
-      ${tabStrip(settingsOpen ? '' : layout.tab)}
+      ${tabStrip(layout.tab)}
       <div class="hud-body" style="height:${layout.bodyH}px">${bodyHtml(vm)}</div>
       ${hostiles(state.enemies, partyIndex('enemies'))}${footerHtml()}`;
   }
@@ -539,7 +547,14 @@ export function setup(ctx) {
   // Only the header and info box drag the panel; everything else keeps normal pointer behaviour.
   function bindPanel() {
     root.querySelectorAll('.hud-body, .hud-tabs, .hud-foot, .hud-notices, .hud-adjust, .hud-resize, section, textarea').forEach((element) => element.addEventListener('pointerdown', (event) => event.stopPropagation()));
-    root.querySelector('#hud-min')?.addEventListener('click', () => { layout.minimized = true; saveLayout(); render(); });
+    root.querySelector('#hud-min')?.addEventListener('click', (event) => {
+      // Without this, the click bubbles past the button up to `root` itself after
+      // render() below has already reassigned root.onclick (for un-minimizing) --
+      // so the SAME click immediately re-triggers that handler and flips us right
+      // back to expanded, in the same tick. Net effect: nothing visibly happens.
+      event.stopPropagation();
+      layout.minimized = true; saveLayout(); render();
+    });
     root.querySelector('.hud-resize')?.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       const startX = event.clientX, startY = event.clientY, startW = layout.w, startH = layout.bodyH;
