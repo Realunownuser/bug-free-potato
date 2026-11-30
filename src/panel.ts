@@ -562,6 +562,27 @@ export const PANEL_CSS = `
 .rpg-hud[data-skin=fog] #hud-fog-dock .fog-dock-star { width:20px; height:20px; overflow:visible; }
 .rpg-hud[data-skin=fog] .hud-foot.fog-dock.open #hud-fog-dock .fog-dock-star { animation:hudFogSpin 14s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .rpg-hud[data-skin=fog] .hud-foot.fog-dock.open #hud-fog-dock .fog-dock-star { animation:none; } }
+/* the star itself holds a static turned/diamond pose while open, independent
+   of the svg's own continuous spin, matching the original's two-layer effect */
+.rpg-hud[data-skin=fog] #hud-fog-dock .fog-star { transform-origin:12px 12px; transition:transform .3s ease-out; }
+.rpg-hud[data-skin=fog] .hud-foot.fog-dock.open #hud-fog-dock .fog-star { transform:rotate(45deg) scale(.9); }
+/* the revealed buttons fan out from behind the centre button once, on the
+   render right after a toggle -- left-side buttons slide in from the right,
+   right-side buttons slide in from the left */
+.rpg-hud[data-skin=fog] .hud-foot.fog-dock.open.anim > [data-open-settings],
+.rpg-hud[data-skin=fog] .hud-foot.fog-dock.open.anim > [data-scan],
+.rpg-hud[data-skin=fog] .hud-foot.fog-dock.open.anim > [data-edit] { animation:hudFogDockL .3s cubic-bezier(.2,.8,.3,1.2) both; }
+.rpg-hud[data-skin=fog] .hud-foot.fog-dock.open.anim > [data-open-help],
+.rpg-hud[data-skin=fog] .hud-foot.fog-dock.open.anim > [data-open-log] { animation:hudFogDockR .3s cubic-bezier(.2,.8,.3,1.2) both; }
+@keyframes hudFogDockL { from { opacity:0; transform:translateX(24px) scale(.6); } to { opacity:1; transform:none; } }
+@keyframes hudFogDockR { from { opacity:0; transform:translateX(-24px) scale(.6); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion: reduce) {
+  .rpg-hud[data-skin=fog] .hud-foot.fog-dock.open.anim > [data-open-settings],
+  .rpg-hud[data-skin=fog] .hud-foot.fog-dock.open.anim > [data-scan],
+  .rpg-hud[data-skin=fog] .hud-foot.fog-dock.open.anim > [data-edit],
+  .rpg-hud[data-skin=fog] .hud-foot.fog-dock.open.anim > [data-open-help],
+  .rpg-hud[data-skin=fog] .hud-foot.fog-dock.open.anim > [data-open-log] { animation:none; }
+}
 
 /* ---------- Emblem system: background crest layers + its editor ----------
    z-index:-1 (as the source extension uses) only paints behind later siblings

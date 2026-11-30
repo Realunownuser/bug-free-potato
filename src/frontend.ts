@@ -546,6 +546,7 @@ export function setup(ctx) {
   // pattern the original uses for its settings/help/log panels.
   let overlay = null;
   let fogDockOpen = false;
+  let fogDockAnim = false; // true for exactly the render right after a toggle, to (re)play the fan-out
   let manageOpen = false;
   let adjustOpen = false;
 
@@ -907,7 +908,7 @@ export function setup(ctx) {
     // Gray Fog tucks everything but a circular menu button behind it, the same
     // way the original's "fog-dock" footer does, instead of a flat button row.
     const buttons = skin === 'fog'
-      ? `<div class="hud-foot fog-dock${fogDockOpen ? ' open' : ''}">${settings}${scan}${edit}<button type="button" id="hud-fog-dock" title="${fogDockOpen ? 'Close the menu' : 'Menu'}" aria-expanded="${fogDockOpen}"><svg class="fog-dock-star" viewBox="0 0 24 24" aria-hidden="true">${fogStarGlyph('currentColor')}</svg></button>${help}${log}</div>`
+      ? `<div class="hud-foot fog-dock${fogDockOpen ? ' open' : ''}${fogDockAnim ? ' anim' : ''}">${settings}${scan}${edit}<button type="button" id="hud-fog-dock" title="${fogDockOpen ? 'Close the menu' : 'Menu'}" aria-expanded="${fogDockOpen}"><svg class="fog-dock-star" viewBox="0 0 24 24" aria-hidden="true"><g class="fog-star">${fogStarGlyph('currentColor')}</g></svg></button>${help}${log}</div>`
       : `<div class="hud-foot">${settings}${scan}${edit}${help}${log}</div>`;
     // System/Fog already show coin as a stat tile (sysPanelsHtml); showing it a second
     // time here, as the original doesn't for those two skins, just crowds the footer.
@@ -1149,7 +1150,7 @@ export function setup(ctx) {
     root.querySelector('[data-open-settings]')?.addEventListener('click', () => { overlay = overlay === 'settings' ? null : 'settings'; render(); });
     root.querySelector('[data-open-help]')?.addEventListener('click', () => { overlay = overlay === 'help' ? null : 'help'; render(); });
     root.querySelector('[data-open-log]')?.addEventListener('click', () => { overlay = overlay === 'log' ? null : 'log'; render(); });
-    root.querySelector('#hud-fog-dock')?.addEventListener('click', () => { fogDockOpen = !fogDockOpen; render(); });
+    root.querySelector('#hud-fog-dock')?.addEventListener('click', () => { fogDockOpen = !fogDockOpen; fogDockAnim = true; render(); fogDockAnim = false; });
     root.querySelector('#hud-indicator')?.addEventListener('click', () => ctx.sendToBackend({ type: 'scan' }));
     root.querySelector('[data-manage]')?.addEventListener('toggle', (event) => { manageOpen = event.currentTarget.open; });
     root.querySelector('[data-adjust]')?.addEventListener('toggle', (event) => { adjustOpen = event.currentTarget.open; });
