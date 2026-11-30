@@ -277,7 +277,11 @@ export function setup(ctx) {
     const font = saoFontStack(saoFont, saoCustomFont);
     const vm = viewModel('sao');
     if (saoVitalsRoot) { saoVitalsRoot.innerHTML = saoVitalsHtml(vm, state); saoVitalsRoot.style.setProperty('--sao-font', font); paintSaoBars(saoVitalsRoot); }
-    if (saoClockRoot) { saoClockRoot.innerHTML = saoClockHtml(vm); saoClockRoot.style.setProperty('--sao-font', font); }
+    if (saoClockRoot) {
+      saoClockRoot.innerHTML = saoClockHtml(vm, saoClockStyle);
+      saoClockRoot.style.setProperty('--sao-font', font);
+      saoClockWidget?.setSize?.(...(saoClockStyle === 'digital' ? [176, 54] : [116, 108]));
+    }
   }
 
   // A bar's pixel size isn't known from a string template, so saoBarMarkup() (panel.ts)
@@ -352,6 +356,7 @@ export function setup(ctx) {
   let saoBarStyle = 'sao'; // SAO skin: Aincrad stepped bars, or ALfheim's "Classic"/"New" flat bars
   let saoFont = 'exo';
   let saoCustomFont = '';
+  let saoClockStyle = 'analog'; // the floating clock widget: this port's analog face, or the original's own plain digital readout
   let saoAnimate = true; // SAO skin: bar-fill tweening
   let saoOrb = null; // SAO skin: which orb-rail popout is open (or null)
   let saoStatusSub = 'stats'; // SAO skin: Status popout's internal sub-tab
@@ -386,6 +391,7 @@ export function setup(ctx) {
     const saoFields = skin === 'sao' ? `<label class="rpg-field"><span>Bar style</span><select data-sao-barstyle>${SAO_BAR_STYLES.map(([value, label]) => `<option value="${value}" ${normalizeSaoBarStyle(saoBarStyle) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
       <label class="rpg-field"><span>Font</span><select data-sao-font>${SAO_FONT_OPTIONS.map(([value, label]) => `<option value="${value}" ${normalizeSaoFont(saoFont) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
       ${normalizeSaoFont(saoFont) === 'custom' ? `<label class="rpg-field"><span>Custom font name</span><input type="text" data-sao-customfont value="${escapeHtml(saoCustomFont)}" placeholder="A Google Fonts family, e.g. Orbitron"></label>` : ''}
+      <label class="rpg-field"><span>Clock style</span><select data-sao-clockstyle><option value="analog" ${saoClockStyle === 'digital' ? '' : 'selected'}>Analog face</option><option value="digital" ${saoClockStyle === 'digital' ? 'selected' : ''}>Digital readout</option></select></label>
       <label><input type="checkbox" data-sao-animate ${saoAnimate ? 'checked' : ''}> Animate bar fills</label>` : '';
     return `<section><h3>HUD preferences</h3><div class="rpg-grid"><label class="rpg-field"><span>Visual style</span><select data-hud-theme>${SKINS.map(([value, label]) => `<option value="${value}" ${normalizeSkin(theme) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label><input type="checkbox" data-compact ${compact ? 'checked' : ''}> Compact layout</label>${bigSlotField}${saoFields}</div><label><input type="checkbox" data-inject ${autoInject ? 'checked' : ''}> Add RPG state to generation prompt</label>${emblemButton}<p class="muted">Preferences are saved to your Lumiverse user storage. State is read from the latest assistant message containing &lt;rpg_state&gt;.</p><div class="rpg-actions"><button type="button" data-export-settings>Export settings</button><button type="button" data-import-settings>Import settings</button><button type="button" data-reset-settings>Reset preferences</button><button type="button" data-reset-layout>Reset panel size &amp; position</button></div><label class="rpg-field"><span>Transfer code</span><textarea data-settings-code rows="3" spellcheck="false" placeholder="Paste an RPGHUD-1 transfer code here"></textarea></label>${blockedBonds.length ? `<details><summary>Ignored historical bonds (${blockedBonds.length})</summary><ul>${blockedBonds.map((name, index) => `<li>${escapeHtml(name)} <button type="button" data-unblock-bond="${index}" ${!state?.chatId ? 'disabled' : ''}>Unblock</button></li>`).join('')}</ul></details>` : ''}</section>`;
   }
@@ -1457,6 +1463,11 @@ export function setup(ctx) {
       saoAnimate = event.currentTarget.checked;
       ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget, saoAnimate });
     });
+    root.querySelector('[data-sao-clockstyle]')?.addEventListener('change', (event) => {
+      saoClockStyle = event.currentTarget.value === 'digital' ? 'digital' : 'analog';
+      render();
+      ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget, saoClockStyle });
+    });
     root.querySelector('[data-export-settings]')?.addEventListener('click', () => {
       const code = `RPGHUD-1:${btoa(JSON.stringify({ theme, compact, autoInject, showFloatWidget }))}`;
       const field = root.querySelector('[data-settings-code]');
@@ -1499,7 +1510,7 @@ export function setup(ctx) {
 
   const unsubBackend = ctx.onBackendMessage((payload) => {
     if (payload?.type === 'state') { state = payload.state ? { ...payload.state, chatId: payload.chatId, messageId: payload.messageId } : null; rawBlock = payload.rawBlock || null; diagnostics = payload.diagnostics || []; listChanges = payload.changes || []; changeKey = payload.changeKey || null; truncatedBlock = Boolean(payload.truncated); scanDebug = payload.found ? null : { ...(payload.scanDebug || {}), chatId: payload.chatId, messageCount: payload.messageCount }; error = payload.found ? '' : 'No RPG state block found in this chat.'; editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; pendingManualChanges = null; savePending = false; weekdayPending = false; restoringDescription = null; confirmAction = null; notice = ''; render(); }
-    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); sysBigSlot = payload.settings?.sysBigSlot === 'clock' ? 'clock' : 'name'; saoBarStyle = normalizeSaoBarStyle(payload.settings?.saoBarStyle); saoFont = normalizeSaoFont(payload.settings?.saoFont); saoCustomFont = typeof payload.settings?.saoCustomFont === 'string' ? payload.settings.saoCustomFont : saoCustomFont; saoAnimate = payload.settings?.saoAnimate !== false; emblemLayersSetting = payload.settings?.emblemLayers && typeof payload.settings.emblemLayers === 'object' ? payload.settings.emblemLayers : emblemLayersSetting; saoPosSetting = payload.settings?.saoPos && typeof payload.settings.saoPos === 'object' ? payload.settings.saoPos : saoPosSetting; if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
+    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); sysBigSlot = payload.settings?.sysBigSlot === 'clock' ? 'clock' : 'name'; saoBarStyle = normalizeSaoBarStyle(payload.settings?.saoBarStyle); saoFont = normalizeSaoFont(payload.settings?.saoFont); saoCustomFont = typeof payload.settings?.saoCustomFont === 'string' ? payload.settings.saoCustomFont : saoCustomFont; saoAnimate = payload.settings?.saoAnimate !== false; saoClockStyle = payload.settings?.saoClockStyle === 'digital' ? 'digital' : 'analog'; emblemLayersSetting = payload.settings?.emblemLayers && typeof payload.settings.emblemLayers === 'object' ? payload.settings.emblemLayers : emblemLayersSetting; saoPosSetting = payload.settings?.saoPos && typeof payload.settings.saoPos === 'object' ? payload.settings.saoPos : saoPosSetting; if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
     if (payload?.type === 'saved') { editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; savePending = false; notice = 'State saved to the latest assistant message.'; render(); }
     if (payload?.type === 'history_cleanup_available') { pendingCleanup = { chatId: payload.chatId, bonds: payload.bonds || [], timers: payload.timers || [] }; confirmCleanup = false; cleanupPending = false; render(); }
     if (payload?.type === 'history_scrubbed') { pendingCleanup = null; confirmCleanup = false; cleanupPending = false; notice = `Cleaned ${payload.changed || 0} earlier message(s) and swipe(s).`; render(); }

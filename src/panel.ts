@@ -304,7 +304,23 @@ export function saoVitalsHtml(vm, state) {
   </div>`;
 }
 
-export function saoClockHtml(vm) {
+// The original's own SAO clock is actually this plain digital readout (a
+// status dot, the weather glyph, and the time stacked over the date, with no
+// backing box at all -- it assumes a custom full-bleed background behind
+// it). The analog face above is this port's own addition for skins that
+// don't have one; "digital" is offered alongside it as the faithful option.
+export function saoClockDigitalHtml(vm) {
+  return `<div class="sao-clock sao-clock-digital" data-drag>
+    <span class="sao-clock-dot" style="background:${vm.indicatorColor}" title="${esc(vm.indicatorTitle || '')}"></span>
+    <span class="sao-clock-glyph">${esc(vm.weatherEmoji || '')}</span>
+    <span class="sao-clock-stack">
+      <span class="hhmm">${esc(vm.time?.clock ?? '??:??')}</span>
+      <span class="date">${esc(vm.weekday ? `${vm.weekday} ` : '')}${esc(vm.time?.month ?? '')} ${esc(vm.time?.day ?? '')} ${esc(vm.time?.year ?? '')}</span>
+    </span>
+  </div>`;
+}
+export function saoClockHtml(vm, style) {
+  if (style === 'digital') return saoClockDigitalHtml(vm);
   return `<div class="sao-clock" data-drag><div class="sao-clock-face">${sysClockSvg(vm.time?.clock)}</div><div class="sao-clock-date">${esc(vm.weekday ? `${vm.weekday}, ` : '')}${esc(vm.time?.month ?? '')} ${esc(vm.time?.day ?? '')}</div></div>`;
 }
 
@@ -750,6 +766,15 @@ button.sao-jumpto:hover { opacity:1 !important; background:rgba(40,40,44,.85); }
 .sao-clock-face { width:72px; height:72px; margin:0 auto; color:#f2f0e8; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
 .sao-clock-face svg { width:100%; height:100%; }
 .sao-clock-date { margin-top:4px; font-size:.78em; color:#cfcbc1; letter-spacing:.04em; }
+/* Digital clock: no card, no backing -- just the readout floating directly
+ * over whatever's behind it, matching the original's own SAO clock. */
+.sao-clock.sao-clock-digital { width:auto; height:auto; background:none; border:0; box-shadow:none; backdrop-filter:none; border-radius:0;
+  padding:0; display:flex; align-items:center; gap:9px; text-align:left; cursor:grab; }
+.sao-clock-digital .sao-clock-dot { width:9px; height:9px; border-radius:50%; flex:0 0 auto; box-shadow:0 0 6px currentColor; }
+.sao-clock-digital .sao-clock-glyph { font-size:1.3em; line-height:1; flex:0 0 auto; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.sao-clock-digital .sao-clock-stack { display:flex; flex-direction:column; line-height:1.15; }
+.sao-clock-digital .hhmm { font-size:1.7em; font-weight:600; color:#f4f1e8; text-shadow:0 1px 3px rgba(0,0,0,.7); }
+.sao-clock-digital .date { font-size:.7em; color:#cfcbc1; letter-spacing:.06em; text-shadow:0 1px 2px rgba(0,0,0,.7); }
 `;
 
 // ---- SAO bar engine --------------------------------------------------------
