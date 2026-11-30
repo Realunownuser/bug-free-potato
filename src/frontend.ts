@@ -2,7 +2,7 @@ import { advanceWorldTime, buildPipeString, defaultRpgState, normalizeBondName, 
 import { setupNotes } from './notes.js';
 import { setupLore } from './lore.js';
 import { setupLog } from './log.js';
-import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct, fogStarGlyph } from './panel';
+import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct, fogStarGlyph, sysIcon } from './panel';
 
 /** The minimized widget's size, per skin: a narrow edge-tab shape for Classic/System
  * (matching the original's docked tab), a round orb only for Gray Fog (matching
@@ -365,11 +365,14 @@ export function setup(ctx) {
 
   // ======================= panel helpers =======================
   let viewRef = 'player';
-  let settingsOpen = false;
+  // null | 'settings' | 'help' | 'log' -- only one full-panel overlay at a time, same
+  // pattern the original uses for its settings/help/log panels.
+  let overlay = null;
+  let fogDockOpen = false;
   let manageOpen = false;
   let adjustOpen = false;
   const setTab = (id) => {
-    layout.tab = id; settingsOpen = false; saveLayout(); render();
+    layout.tab = id; overlay = null; saveLayout(); render();
     embeds[id]?.activate.forEach((handler) => { try { handler(); } catch { /* ignore */ } });
   };
   const entityByRef = (ref) => {
@@ -422,6 +425,7 @@ export function setup(ctx) {
       skin, type, isVehicle, icon, headerColor, vehicleColor, ent,
       hpLabel: isVehicle ? 'HULL' : 'HP', hp: { curr: ent.hp_curr ?? '???', max: ent.hp_max ?? '???' }, energy, bond: Number.isFinite(bond) ? bond : null,
       meters: ent.meters || [], stats: ent.stats || {}, status: (ent.status_effects || []).filter(Boolean),
+      coin: ent.dankcoin ?? state.dankcoin ?? 0,
       time, weekday: weekdayOf(time), weatherEmoji: weatherEmoji(time.weather), location: state.location, combat: state.combat,
       charOptions: charOptions(skin),
       indicatorColor: ok ? '#69f0ae' : '#ffb300', indicatorTitle: ok ? 'Latest RPG block parsed cleanly. Click to rescan.' : `${diagnostics.length} pipe problem(s) in the latest block. Click to rescan.`,
@@ -459,6 +463,22 @@ export function setup(ctx) {
     const tools = state ? `<section><h3>State tools</h3><div class="rpg-actions"><button type="button" data-insert-state ${!composerReady ? 'disabled' : ''}>Insert state into composer</button><button type="button" data-remind-state ${savePending ? 'disabled' : ''}>Update latest reply</button><button type="button" data-reset-state ${savePending ? 'disabled' : ''}>Reset state</button></div><p class="muted">${composerReady ? 'The current block will be appended to your message draft.' : 'The Lumiverse chat composer is not available in this view.'}</p></section>` : '';
     return `<h3>⚙️ Settings</h3>${tools}${settingsControls()}`;
   }
+  function helpHtml() {
+    return `<h3>? Help</h3><section><h3>What this is</h3><p>A floating HUD that reads an <code>&lt;rpg_state&gt;</code> block from the latest assistant reply and shows party stats, inventory, bonds, timers and quests without you having to scroll back through the chat.</p></section>
+      <section><h3>Getting a state to show up</h3><p class="muted">Ask the model to end each reply with an <code>&lt;rpg_state&gt;</code>...<code>&lt;/rpg_state&gt;</code> block (turn on "Add RPG state to generation prompt" in Settings to remind it automatically). Then press ↻ to rescan the chat.</p></section>
+      <section><h3>Tabs</h3><p class="muted">Party, Bonds, Timers, Items, Skills, Passives, Mastery, Quests, Environment and Log all read from the current state. Lore and Notes are separate per-chat notebooks, not part of the RPG block.</p></section>
+      <section><h3>Switching who you're viewing</h3><p class="muted">Use the dropdown next to the name to switch between your character, party members, NPCs and enemies. "Adjust" below the header lets you hand-edit the currently viewed entity's numbers.</p></section>`;
+  }
+  function logHtml() {
+    const entries = [
+      ['Settings fills the whole panel', 'Opening Settings used to leave it squeezed under the character header, barely usable on a small widget. It now takes the full panel.'],
+      ['Minimize actually minimizes', 'The minimize button could get stuck doing nothing because of how the click bubbled back up to the panel. Fixed.'],
+      ['Per-skin minimized shape', 'Classic and System now collapse to an edge-style tab instead of a plain circle; Gray Fog keeps a round orb with a slowly turning star.'],
+      ['Gray Fog detailing', 'Added the Cinzel/Grenze Gotisch type pairing, corner flourishes, a title watermark, and the day-of-month roman numeral.'],
+      ['Icons on bars and stats', 'System and Gray Fog now show a small icon beside every bar and stat label, and group them into boxed panels, instead of plain text rows.'],
+    ];
+    return `<h3>📜 Update log</h3>${entries.map(([title, body]) => `<section><h3>${escapeHtml(title)}</h3><p class="muted">${escapeHtml(body)}</p></section>`).join('')}`;
+  }
   function bodyHtml(vm) {
     const ent = vm.ent;
     switch (layout.tab) {
@@ -474,7 +494,26 @@ export function setup(ctx) {
       default: return `<div data-embed-slot="${escapeHtml(layout.tab)}"></div>`;
     }
   }
-  const footerHtml = () => `<div class="hud-foot"><button type="button" data-open-settings title="Settings">⚙️</button><button type="button" data-scan title="Scan the chat again">↻</button>${state ? '<button type="button" data-edit title="Edit the RPG state">✏️</button>' : ''}</div>${state?.dankcoin ? `<div class="hud-coin">💰 ${escapeHtml(state.dankcoin)}</div>` : ''}<div class="hud-resize" data-spindle-float-resize-handle title="Drag to resize"><svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M9 1v8H1M9 5L5 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>`;
+  function footerHtml() {
+    const skin = normalizeSkin(theme);
+    // Classic keeps the original's plain emoji buttons; System/Fog use the same
+    // line-icon set as their bars and stats, matching the source extension's `ico()`.
+    const sys = skin !== 'classic';
+    const settings = `<button type="button" data-open-settings title="Settings">${sys ? sysIcon('gear', skin) : '⚙️'}</button>`;
+    const scan = `<button type="button" data-scan title="Scan the chat again">↻</button>`;
+    const edit = state ? `<button type="button" data-edit title="Edit the RPG state">${sys ? sysIcon('pencil', skin) : '✏️'}</button>` : '';
+    const help = `<button type="button" data-open-help title="Help">${sys ? sysIcon('help', skin) : '?'}</button>`;
+    const log = `<button type="button" data-open-log title="Update log">${sys ? sysIcon('log', skin) : '📜'}</button>`;
+    // Gray Fog tucks everything but a circular menu button behind it, the same
+    // way the original's "fog-dock" footer does, instead of a flat button row.
+    const buttons = skin === 'fog'
+      ? `<div class="hud-foot fog-dock${fogDockOpen ? ' open' : ''}">${settings}${scan}${edit}<button type="button" id="hud-fog-dock" title="${fogDockOpen ? 'Close the menu' : 'Menu'}" aria-expanded="${fogDockOpen}"><svg class="fog-dock-star" viewBox="0 0 24 24" aria-hidden="true">${fogStarGlyph('currentColor')}</svg></button>${help}${log}</div>`
+      : `<div class="hud-foot">${settings}${scan}${edit}${help}${log}</div>`;
+    // System/Fog already show coin as a stat tile (sysPanelsHtml); showing it a second
+    // time here, as the original doesn't for those two skins, just crowds the footer.
+    const coinBadge = !sys && state?.dankcoin ? `<div class="hud-coin">💰 ${escapeHtml(state.dankcoin)}</div>` : '';
+    return `${buttons}${coinBadge}<div class="hud-resize" data-spindle-float-resize-handle title="Drag to resize"><svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M9 1v8H1M9 5L5 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>`;
+  }
   function noticesHtml() {
     if (!state) return '';
     const time = state.world_time || {};
@@ -508,16 +547,17 @@ export function setup(ctx) {
     const skin = normalizeSkin(theme);
     if (!state) {
       return `<div class="hud-head" data-drag><div class="who"><span style="font-size:1.2em">⭐</span><b style="color:var(--hud-accent)">RPG HUD</b></div><div class="ctl"><button type="button" id="hud-min" title="Minimize">_</button></div></div>
-        ${notice ? `<div class="hud-notice">${escapeHtml(notice)}</div>` : ''}<div class="hud-body" style="height:${layout.bodyH}px">${settingsOpen ? settingsHtml() : `<p>${escapeHtml(error || 'No RPG state found in the latest assistant messages.')}</p><p class="muted">Ask the model to end each reply with an &lt;rpg_state&gt; block, then press ↻.</p>${scanDebugHtml()}`}</div>${footerHtml()}`;
+        ${notice ? `<div class="hud-notice">${escapeHtml(notice)}</div>` : ''}<div class="hud-body" style="height:${layout.bodyH}px">${overlay === 'settings' ? settingsHtml() : overlay === 'help' ? helpHtml() : overlay === 'log' ? logHtml() : `<p>${escapeHtml(error || 'No RPG state found in the latest assistant messages.')}</p><p class="muted">Ask the model to end each reply with an &lt;rpg_state&gt; block, then press ↻.</p>${scanDebugHtml()}`}</div>${footerHtml()}`;
     }
     const vm = viewModel(skin);
-    if (settingsOpen) {
-      // Settings has nothing to do with the character header/bars/stats/tabs below, and
-      // those were eating half the panel's height and leaving settings squeezed into
-      // whatever was left (unusable on a small/compact widget). Show just the drag bar,
-      // then let settings take the rest of the panel at its natural height.
+    if (overlay) {
+      // Settings/Help/Log have nothing to do with the character header/bars/stats/tabs
+      // below, and those were eating half the panel's height and leaving the overlay
+      // squeezed into whatever was left (unusable on a small/compact widget). Show just
+      // the drag bar, then let the overlay take the rest of the panel at its natural height.
+      const overlayHtml = overlay === 'settings' ? settingsHtml() : overlay === 'help' ? helpHtml() : logHtml();
       return `${headHtml(vm)}
-        <div class="hud-body" style="height:auto">${settingsHtml()}</div>
+        <div class="hud-body" style="height:auto">${overlayHtml}</div>
         ${footerHtml()}`;
     }
     const notices = noticesHtml();
@@ -602,7 +642,10 @@ export function setup(ctx) {
     root.querySelector('#hud-char')?.addEventListener('change', (event) => { viewRef = event.currentTarget.value; render(); });
     root.querySelectorAll('[data-tab]').forEach((element) => element.addEventListener('click', () => setTab(element.dataset.tab)));
     root.querySelectorAll('[data-jump]').forEach((element) => element.addEventListener('click', () => { viewRef = element.dataset.jump; render(); }));
-    root.querySelector('[data-open-settings]')?.addEventListener('click', () => { settingsOpen = !settingsOpen; render(); });
+    root.querySelector('[data-open-settings]')?.addEventListener('click', () => { overlay = overlay === 'settings' ? null : 'settings'; render(); });
+    root.querySelector('[data-open-help]')?.addEventListener('click', () => { overlay = overlay === 'help' ? null : 'help'; render(); });
+    root.querySelector('[data-open-log]')?.addEventListener('click', () => { overlay = overlay === 'log' ? null : 'log'; render(); });
+    root.querySelector('#hud-fog-dock')?.addEventListener('click', () => { fogDockOpen = !fogDockOpen; render(); });
     root.querySelector('#hud-indicator')?.addEventListener('click', () => ctx.sendToBackend({ type: 'scan' }));
     root.querySelector('[data-manage]')?.addEventListener('toggle', (event) => { manageOpen = event.currentTarget.open; });
     root.querySelector('[data-adjust]')?.addEventListener('toggle', (event) => { adjustOpen = event.currentTarget.open; });

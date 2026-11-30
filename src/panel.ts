@@ -37,6 +37,102 @@ export function fogStarGlyph(fill) {
   return `<path d="M12 2.5 L13.6 10.4 L21.5 12 L13.6 13.6 L12 21.5 L10.4 13.6 L2.5 12 L10.4 10.4 Z" fill="${fill}"/><circle cx="12" cy="12" r="6.3" fill="none" stroke="${fill}" stroke-width="1" opacity=".5"/>`;
 }
 
+// ---- System/Fog stat icons: the small SVG glyph that sits beside every bar
+// and stat label (a cup for HP, a sparkle for the energy meter, a moon for
+// SDEF, a pentacle for coin, etc). Gray Fog swaps a handful for tarot-flavored
+// variants; everything else falls back to the plain System set. Path data
+// carried over as-is from the source extension's SYS_ICON_PATHS/FOG_ICON_PATHS.
+const SYS_ICON_PATHS = {
+  hp: '<path d="M8 3v10M3 8h10" stroke-width="2.4"/>',
+  mp: '<path d="M8 2.5c2.6 3.2 4 5.3 4 7.1a4 4 0 0 1-8 0c0-1.8 1.4-3.9 4-7.1z"/>',
+  bond: '<path d="M8 13.2S2.5 9.8 2.5 6.2A2.9 2.9 0 0 1 8 4.9a2.9 2.9 0 0 1 5.5 1.3c0 3.6-5.5 7-5.5 7z"/>',
+  meter: '<path d="M2.8 11.5a5.5 5.5 0 1 1 10.4 0"/><path d="M8 10l2.8-2.8"/>',
+  atk: '<g transform="rotate(45 8 8)"><path d="M8 .6l1.25 2V10h-2.5V2.6z"/><path d="M8 3.4v5.4" stroke-width="1"/><path d="M4.4 10.3h7.2" stroke-width="1.8"/><path d="M8 10.6v3"/><circle cx="8" cy="14.5" r=".9"/></g>',
+  matk: '<path d="M2.8 13.2L9.6 6.4"/><path d="M12 1.8v4.4M9.8 4h4.4"/>',
+  def: '<path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/>',
+  satk: '<path d="M8 14c-2.6 0-4.3-1.8-4.3-4.1 0-2.6 2.3-3.7 2.6-6.4 1.6 1 2.6 2.4 2.6 4 .7-.4 1.2-1.2 1.3-2 1.4 1.2 2.1 2.7 2.1 4.4C12.3 12.2 10.6 14 8 14z"/>',
+  sdef: '<path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/><path d="M8 5.6v4.8M5.6 8h4.8"/>',
+  coin: '<circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="2.8"/>',
+  gear: '<path d="M6.94 3.42L7.08 1.46L8.92 1.46L9.06 3.42L10.49 4.01L11.97 2.73L13.27 4.03L11.99 5.51L12.58 6.94L14.54 7.08L14.54 8.92L12.58 9.06L11.99 10.49L13.27 11.97L11.97 13.27L10.49 11.99L9.06 12.58L8.92 14.54L7.08 14.54L6.94 12.58L5.51 11.99L4.03 13.27L2.73 11.97L4.01 10.49L3.42 9.06L1.46 8.92L1.46 7.08L3.42 6.94L4.01 5.51L2.73 4.03L4.03 2.73L5.51 4.01z" stroke-width="1.3"/><circle cx="8" cy="8" r="2.1"/>',
+  log: '<path d="M4.5 2.5h6.5a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H4.5a1.5 1.5 0 0 1-1.5-1.5V4a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M5.8 6h4.4M5.8 8.5h4.4M5.8 11h2.6"/>',
+  help: '<circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.5 1.7c-.5.2-.8.6-.8 1.1v.4M8 11.6v.1"/>',
+  pencil: '<path d="M10.8 2.7l2.5 2.5-7.6 7.6-3.2.7.7-3.2z"/><path d="M9.3 4.2l2.5 2.5"/>',
+};
+// Gray Fog swaps a few for tarot-flavored ones: a cup for health, a star for
+// spirituality/energy, a crescent for SDEF and a pentacle for coin.
+const FOG_ICON_PATHS = {
+  hp: '<path d="M4.3 2.5h7.4c0 3.8-1.5 5.8-3.7 5.8S4.3 6.3 4.3 2.5z"/><path d="M8 8.3v4M5.4 13.6h5.2"/>',
+  mp: '<path d="M8 1.6l1.35 5.05L14.4 8l-5.05 1.35L8 14.4l-1.35-5.05L1.6 8l5.05-1.35z"/>',
+  sdef: '<path d="M11.2 2.2a6 6 0 1 0 2.7 11A4.1 4.1 0 0 1 11.2 2.2z" fill="currentColor" fill-opacity=".3" stroke-width="1.5"/>',
+  atk: '<path d="M8 .8l1.3 2.1v7.6H6.7V2.9z" fill="currentColor" fill-opacity=".18"/><path d="M8 3.4v6.4" stroke-width=".8"/><path d="M3.9 10.6h8.2M3.9 10.6l-.6-.9M12.1 10.6l.6-.9" stroke-width="1.4"/><path d="M8 11v2.4"/><path d="M8 13.3l1 1-1 1-1-1z" fill="currentColor"/>',
+  matk: '<path d="M2.3 13.1L9 6.4l1.1 1.1-6.7 6.7z" fill="currentColor" fill-opacity=".18"/><path d="M4.3 10.1l1.1 1.1M6.3 8.1l1.1 1.1" stroke-width=".9"/><path d="M12.2 1.4l.8 2.6 2.6.8-2.6.8-.8 2.6-.8-2.6-2.6-.8 2.6-.8z" fill="currentColor" fill-opacity=".35"/><path d="M14.4 8.6v1.6M13.6 9.4h1.6M8.6 1.6v1.2M8 2.2h1.2" stroke-width=".8"/>',
+  coin: '<circle cx="8" cy="8" r="6"/><path d="M8 3.4 L10.7 11.72 L3.63 6.58 L12.37 6.58 L5.3 11.72 Z" stroke-width="1"/>',
+};
+
+/** The little SVG beside a System/Fog bar or stat label. */
+export function sysIcon(key, skin) {
+  const body = (skin === 'fog' && FOG_ICON_PATHS[key]) || SYS_ICON_PATHS[key] || '';
+  return `<svg class="sys-svg" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
+}
+
+/** 1-3999 -> roman numerals, for the day-of-month flourish under Gray Fog's title. */
+export function toRoman(n) {
+  const num = Math.round(Number(n));
+  if (!Number.isFinite(num) || num <= 0 || num > 3999) return '';
+  const table = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let left = num, out = '';
+  for (const [value, sym] of table) { while (left >= value) { out += sym; left -= value; } }
+  return out;
+}
+
+/** A single System/Fog bar row: icon, label, current/max, the capsule track. */
+function sysBarRow(icon, label, curr, max, skin, extra = {}) {
+  const p = extra.pct ?? pct(curr, max);
+  const cls = (extra.tint ? 'tint' : (extra.lowWarn && p <= 25 ? 'low' : '')) + (extra.cls ? ` ${extra.cls}` : '');
+  return `<div class="sys-bar"><div class="sys-bar-lab">${sysIcon(icon, skin)}<span>${esc(label)}</span><span class="sys-bar-num">${extra.numHtml ?? `${esc(curr)} / ${esc(max)}`}</span></div><div class="sys-cap ${cls}"${extra.tint ? ` style="--mc:${esc(extra.tint)}"` : ''}><i style="width:${p}%"></i></div></div>`;
+}
+
+/** "210 (160+50+0)" -> the headline value, with the math tucked into a collapsible details. */
+function inlineValue(raw) {
+  const text = String(raw ?? '');
+  const parts = text.match(/^(.+?)\s*\((.*)\)$/);
+  return parts
+    ? `<details><summary>${esc(parts[1])} <span style="font-size:.7em;opacity:.7">▼</span></summary><div class="math">(${esc(parts[2])})</div></details>`
+    : esc(text);
+}
+
+/** A single System/Fog stat tile: icon, label, bold value (math collapsed, as in Classic). */
+function sysStatTile(icon, label, raw, skin) {
+  const has = raw !== undefined && raw !== null && String(raw).trim() !== '';
+  return `<div class="sys-stat">${sysIcon(icon, skin)}<span>${esc(label)}</span><b>${has ? inlineValue(raw) : '—'}</b></div>`;
+}
+
+/** The boxed bars + stats panels System/Fog use in place of Classic's plain rows. */
+export function sysPanelsHtml(vm) {
+  let bars = sysBarRow('hp', vm.hpLabel, vm.hp.curr, vm.hp.max, vm.skin, { lowWarn: true });
+  bars += sysBarRow('mp', vm.skin === 'fog' && vm.energy.label === 'MP' ? 'SPIRITUALITY' : vm.energy.label, vm.energy.curr, vm.energy.max, vm.skin, { cls: 'mp' });
+  if (vm.bond !== null && vm.bond !== undefined) {
+    const value = Math.min(101, Number(vm.bond) || 0);
+    bars += sysBarRow('bond', 'BOND', 0, 0, vm.skin, { pct: value >= 101 ? 100 : Math.min(100, Math.abs(value)), numHtml: `${value >= 101 ? '∞' : esc(value)} / 100`, tint: value < 0 ? '#ff6b6b' : '#f48fb1' });
+  }
+  for (const meter of vm.meters || []) {
+    bars += sysBarRow('meter', String(meter.name || 'Meter').toUpperCase(), meter.curr, meter.max, vm.skin, { tint: '#7e57c2' });
+  }
+  const st = vm.stats || {};
+  const hasStats = ['atk', 'def', 'matk', 'sdef', 'satk'].some((k) => st[k] !== undefined && st[k] !== null && String(st[k]).trim() !== '');
+  const stats = !hasStats ? '' : sysStatTile('atk', 'ATK', st.atk, vm.skin) + sysStatTile('def', 'DEF', st.def, vm.skin)
+    + sysStatTile('matk', 'MATK', st.matk, vm.skin) + sysStatTile('sdef', 'SDEF', st.sdef, vm.skin)
+    + sysStatTile('satk', 'SATK', st.satk, vm.skin) + sysStatTile('coin', 'COIN', vm.coin, vm.skin);
+  return `<div class="sys-panels"><div class="sys-box">${bars}</div>${stats ? `<div class="sys-box sys-stats">${stats}</div>` : ''}</div>`;
+}
+
+/** Gray Fog's day-of-month-as-roman-numeral flourish, under the STATUS plate. */
+export function fogNumberHtml(vm) {
+  if (vm.skin !== 'fog') return '';
+  const roman = toRoman(vm.time?.day);
+  return roman ? `<div class="fog-num">— ${roman} —</div>` : '';
+}
+
 export const PANEL_CSS = `
 .rpg-hud { --hud-accent:#C0A040; --hud-bg:rgba(10,10,15,.95); --hud-border:#C0A040; --hud-text:#E0E0E0; --hud-muted:#aaa; --hud-line:#333; --hud-hp:#d32f2f; --hud-mp:#1976d2; --hud-btn:#333; --hud-btn-border:#777;
   position:relative; box-sizing:border-box; width:100%; color:var(--hud-text); background:var(--hud-bg); border:2px solid var(--hud-border); padding:10px 10px 46px; font:.9em/1.4 'Courier New',Courier,monospace; box-shadow:0 0 10px #000; overflow:hidden; text-align:left; }
@@ -186,6 +282,50 @@ export const PANEL_CSS = `
 .rpg-hud[data-skin=fog] .sys-rule { background:linear-gradient(90deg,transparent,var(--hud-accent) 30%,var(--hud-accent) 70%,transparent); opacity:.45; }
 .rpg-hud[data-skin=fog] .sys-info .k, .rpg-hud[data-skin=fog] .sys-sec { font-family:Cinzel,serif; }
 
+/* ---------- System/Fog boxed bars & stats ----------
+   The original doesn't reskin Classic's plain bar/stat rows for these two
+   skins -- it renders a completely different layout: an icon beside every
+   bar and stat label, and the bars grouped in one bordered box with the
+   stats (also icon-led) in a second box beside it. */
+.rpg-hud[data-skin=system] .sys-svg, .rpg-hud[data-skin=fog] .sys-svg { fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; width:13px; height:13px; vertical-align:-.15em; flex:0 0 auto; }
+.rpg-hud[data-skin=fog] .sys-svg { stroke-width:1.4; }
+.rpg-hud[data-skin=system] .hud-foot .sys-svg, .rpg-hud[data-skin=fog] .hud-foot .sys-svg { width:16px; height:16px; filter:drop-shadow(0 0 3px var(--sg)); }
+.rpg-hud[data-skin=system] .sys-panels, .rpg-hud[data-skin=fog] .sys-panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin-bottom:8px; }
+.rpg-hud[data-skin=system] .sys-box, .rpg-hud[data-skin=fog] .sys-box { border:1px solid rgba(143,208,255,.42); padding:7px 10px; background:rgba(90,170,255,.06); min-width:0; border-radius:0; }
+.rpg-hud[data-skin=fog] .sys-box { border-color:rgba(205,208,218,.32); background:rgba(14,14,18,.38); }
+.rpg-hud[data-skin=system] .sys-bar + .sys-bar, .rpg-hud[data-skin=fog] .sys-bar + .sys-bar { margin-top:6px; }
+.rpg-hud[data-skin=system] .sys-bar-lab, .rpg-hud[data-skin=fog] .sys-bar-lab { display:flex; align-items:center; gap:5px; font-size:.72em; letter-spacing:.08em; color:var(--hud-muted); }
+.rpg-hud[data-skin=system] .sys-bar-num, .rpg-hud[data-skin=fog] .sys-bar-num { margin-left:auto; color:var(--hud-text); font-size:1.02em; white-space:nowrap; }
+.rpg-hud[data-skin=system] .sys-cap, .rpg-hud[data-skin=fog] .sys-cap { height:8px; margin-top:3px; border:1px solid rgba(190,230,255,.75); border-radius:6px; padding:1px; box-sizing:border-box; box-shadow:0 0 6px var(--sg); }
+.rpg-hud[data-skin=system] .sys-cap i, .rpg-hud[data-skin=fog] .sys-cap i { display:block; height:100%; border-radius:4px; background:linear-gradient(90deg,#a9dcff,#f4fbff); box-shadow:0 0 6px rgba(190,230,255,.9); }
+.rpg-hud[data-skin=system] .sys-cap.mp i, .rpg-hud[data-skin=fog] .sys-cap.mp i { background:linear-gradient(90deg,#1565c0,#4fc3f7); box-shadow:0 0 6px var(--sg); }
+.rpg-hud[data-skin=system] .sys-cap.low i, .rpg-hud[data-skin=fog] .sys-cap.low i { background:linear-gradient(90deg,#ff6b6b,#ffb3b3); box-shadow:0 0 6px rgba(255,90,90,.9); }
+.rpg-hud[data-skin=system] .sys-cap.tint i, .rpg-hud[data-skin=fog] .sys-cap.tint i { background:var(--mc); box-shadow:0 0 6px var(--mc); }
+.rpg-hud[data-skin=system] .sys-stats, .rpg-hud[data-skin=fog] .sys-stats { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; align-content:center; }
+.rpg-hud[data-skin=system] .sys-stat, .rpg-hud[data-skin=fog] .sys-stat { display:flex; align-items:center; gap:5px; font-size:.78em; color:var(--hud-muted); letter-spacing:.06em; min-width:0; }
+.rpg-hud[data-skin=system] .sys-stat b, .rpg-hud[data-skin=fog] .sys-stat b { margin-left:auto; font-size:1.25em; color:var(--hud-text); text-shadow:0 0 8px var(--sg); font-weight:600; white-space:nowrap; }
+.rpg-hud[data-skin=system] .sys-stat b details summary, .rpg-hud[data-skin=fog] .sys-stat b details summary { list-style:none; cursor:pointer; outline:none; }
+.rpg-hud[data-skin=system] .sys-stat b .math, .rpg-hud[data-skin=fog] .sys-stat b .math { font-size:.6em; opacity:.8; font-weight:400; white-space:normal; text-shadow:none; }
+.rpg-hud[data-skin=fog] .sys-cap { border-radius:1px; border-color:rgba(214,217,226,.6); }
+.rpg-hud[data-skin=fog] .sys-cap i { background:linear-gradient(90deg,#8d8a9a,#eceaf2); box-shadow:0 0 5px rgba(225,225,235,.55); }
+.rpg-hud[data-skin=fog] .sys-cap.mp i { background:linear-gradient(90deg,#5d4a8c,#b6a3dc); box-shadow:0 0 6px rgba(150,120,210,.6); }
+.rpg-hud[data-skin=fog] .sys-cap.low i { background:linear-gradient(90deg,#7c1d29,#d4636c); box-shadow:0 0 6px rgba(190,50,60,.7); }
+.rpg-hud[data-skin=fog] .sys-stat b { font-family:'EB Garamond',serif; font-weight:600; }
+.rpg-hud[data-skin=fog] .sys-bar-lab { font-family:Cinzel,serif; }
+/* the day-of-month roman numeral, under the STATUS plate */
+.rpg-hud[data-skin=fog] .fog-num { font-family:Cinzel,serif; font-weight:600; text-align:center; font-size:.86em; letter-spacing:.3em; color:var(--hud-muted); margin:-2px 0 2px; }
+
+/* ---------- Gray Fog's footer dock ----------
+   The original doesn't show a flat row of footer buttons for Gray Fog -- it
+   tucks them behind one centred circular button with a star that spins open,
+   the same way the minimized orb does. */
+.rpg-hud[data-skin=fog] .hud-foot.fog-dock { left:50%; transform:translateX(-50%); align-items:center; gap:7px; }
+.rpg-hud[data-skin=fog] .hud-foot.fog-dock:not(.open) > button:not(#hud-fog-dock) { display:none; }
+.rpg-hud[data-skin=fog] #hud-fog-dock { position:relative; width:32px; height:32px; border-radius:50%; padding:0; display:grid; place-items:center; color:#eceef3; background:radial-gradient(circle at 35% 28%,#4a4c56,#1b1b21 70%); border:1px solid rgba(214,217,226,.75); box-shadow:0 0 0 3px rgba(18,18,23,.8), 0 0 0 4px rgba(214,217,226,.28), 0 0 12px var(--sg); }
+.rpg-hud[data-skin=fog] #hud-fog-dock .fog-dock-star { width:20px; height:20px; overflow:visible; }
+.rpg-hud[data-skin=fog] .hud-foot.fog-dock.open #hud-fog-dock .fog-dock-star { animation:hudFogSpin 14s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .rpg-hud[data-skin=fog] .hud-foot.fog-dock.open #hud-fog-dock .fog-dock-star { animation:none; } }
+
 /* ---------- minimized ----------
    The original never shrinks to a plain circle for Classic/System -- it
    collapses to a narrow edge-docked tab (a rounded gold pill for Classic,
@@ -272,8 +412,9 @@ export function topHtml(vm) {
     if (vm.combat?.active) rows.push(['COMBAT', `Round ${esc(vm.combat.round ?? 1)}`, 'bad']);
     rows.push(['CONDITION', vm.status.length ? vm.status.map(esc).join(', ') : 'Healthy', vm.status.length ? 'bad' : 'ok']);
     return `${headHtml(vm)}
+      ${fogNumberHtml(vm)}
       <div class="sys-hero"><div class="sys-big"><select id="hud-char" title="Switch character">${vm.charOptions}</select></div><div class="sys-rule"></div><div class="sys-info">${rows.map(([k, v, c]) => `<span class="k">${k}:</span><span class="v ${c}">${v}</span>`).join('')}</div></div>
-      ${barsHtml(vm)}${statsGrid(vm.stats)}`;
+      ${sysPanelsHtml(vm)}`;
   }
   return `${headHtml(vm)}
     ${infoBox(vm)}${statusLine(vm)}${barsHtml(vm)}${statsGrid(vm.stats)}`;
