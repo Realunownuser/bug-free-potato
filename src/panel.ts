@@ -640,15 +640,22 @@ export const PANEL_CSS = `
 .rpg-hud[data-skin=sao] { display:flex; flex-direction:row-reverse; align-items:flex-start; background:none; border:0; box-shadow:none; overflow:visible; }
 .sao-rail { flex:0 0 auto; width:54px; box-sizing:border-box; padding:8px 0; background:rgba(6,14,26,.88); border:1px solid rgba(110,190,255,.45); border-radius:10px; box-shadow:0 0 0 1px rgba(110,190,255,.15), 0 0 22px rgba(60,140,220,.25), inset 0 0 18px rgba(60,140,220,.08); }
 .sao-rail-inner { display:flex; flex-direction:column; align-items:center; gap:7px; }
-.sao-orb { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; padding:0; cursor:pointer; color:#9fd3f5; background:radial-gradient(circle at 34% 28%,rgba(70,130,190,.5),rgba(8,16,28,.9) 72%); border:1px solid rgba(110,190,255,.4); box-shadow:0 0 0 2px rgba(6,14,26,.9), inset 0 0 6px rgba(110,190,255,.12); transition:box-shadow .15s,color .15s; }
-.sao-orb svg { width:19px; height:19px; fill:currentColor; }
-.sao-orb:hover { color:#eaf7ff; box-shadow:0 0 0 2px rgba(6,14,26,.9), 0 0 10px rgba(110,190,255,.45), inset 0 0 6px rgba(110,190,255,.2); }
-.sao-orb.on { color:#07111e; background:radial-gradient(circle at 34% 28%,#fff1b8,#f2c141 68%); border-color:#ffe9a0; box-shadow:0 0 0 2px rgba(6,14,26,.9), 0 0 14px rgba(242,193,65,.6), inset 0 0 6px rgba(255,255,255,.4); }
+.sao-orb { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; padding:0; cursor:pointer; color:#9fd3f5; background:radial-gradient(circle at 34% 28%,rgba(70,130,190,.5),rgba(8,16,28,.9) 72%); border:1px solid rgba(110,190,255,.4); box-shadow:0 0 0 2px rgba(6,14,26,.9), inset 0 0 6px rgba(110,190,255,.12); transition:box-shadow .15s,color .15s,transform .15s; }
+.sao-orb svg { width:19px; height:19px; fill:currentColor; filter:drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.sao-orb:hover { color:#eaf7ff; transform:scale(1.07); box-shadow:0 0 0 2px rgba(6,14,26,.9), 0 0 10px rgba(110,190,255,.45), inset 0 0 6px rgba(110,190,255,.2); }
+.sao-orb.on { color:#4a3714; background:radial-gradient(circle at 34% 28%,#fff6dc,#eeb52b 70%); border-color:#f2c141; box-shadow:0 0 0 2px rgba(6,14,26,.9), 0 0 16px rgba(242,193,65,.85), 0 0 34px rgba(242,193,65,.3), inset 0 0 10px rgba(255,255,255,.5); }
+.sao-orb.on svg { filter:none; }
+.sao-orb.on:hover { box-shadow:0 0 0 2px rgba(6,14,26,.9), 0 0 18px rgba(242,193,65,.9), 0 0 36px rgba(242,193,65,.35), inset 0 0 10px rgba(255,255,255,.5); }
 .sao-rule { width:26px; height:1px; background:rgba(110,190,255,.3); margin:2px 0; }
 .sao-orb-min .hud-dot { width:10px; height:10px; border-radius:50%; display:block; box-shadow:0 0 6px currentColor; }
 .sao-popoutwrap { position:relative; flex:0 0 auto; width:270px; margin-right:10px; display:flex; align-items:center; }
 .sao-notch { position:absolute; right:-7px; top:50%; transform:translateY(-50%); width:0; height:0; border-top:8px solid transparent; border-bottom:8px solid transparent; border-left:8px solid rgba(110,190,255,.45); filter:drop-shadow(1px 0 0 rgba(110,190,255,.2)); }
-.sao-popout { width:100%; max-height:76vh; box-sizing:border-box; display:flex; flex-direction:column; background:rgba(6,14,26,.92); border:1px solid rgba(110,190,255,.45); border-radius:10px; box-shadow:0 0 0 1px rgba(110,190,255,.15), 0 0 24px rgba(60,140,220,.3), inset 0 0 20px rgba(60,140,220,.08); color:#dff1ff; }
+/* A 4-sided bevel (ported from the original's border-top/right/bottom/left-color
+   split) instead of one flat-colored border, so the panel reads as a solid plate
+   catching light from the upper-left rather than a flat rectangle. */
+.sao-popout { width:100%; max-height:76vh; box-sizing:border-box; display:flex; flex-direction:column; background:rgba(6,14,26,.92); border-radius:10px;
+  border:3px solid transparent; border-top-color:rgba(110,190,255,.55); border-left-color:rgba(140,205,255,.4); border-right-color:rgba(0,0,0,.35); border-bottom-color:rgba(0,0,0,.45);
+  box-shadow:0 0 0 1px rgba(110,190,255,.15), 0 0 24px rgba(60,140,220,.3), inset 0 0 20px rgba(60,140,220,.08); color:#dff1ff; }
 .sao-popout h2 { margin:0; padding:10px 14px 8px; font-size:1em; letter-spacing:.06em; color:#eaf7ff; text-shadow:0 0 8px rgba(110,190,255,.5); border-bottom:1px solid rgba(110,190,255,.25); }
 .sao-popout-body { flex:1 1 auto; min-height:60px; max-height:62vh; overflow:auto; padding:10px 32px 36px 14px; font-size:.92em; }
 .sao-popout-body .hud-sec { color:#8fc3ea; letter-spacing:.08em; text-transform:uppercase; font-size:.8em; margin:10px 0 4px; }
@@ -656,9 +663,13 @@ export const PANEL_CSS = `
 .sao-substrip { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px; }
 .sao-substrip button { font-size:.78em; padding:3px 9px; border-radius:12px; background:rgba(110,190,255,.08); color:#8fc3ea; border:1px solid rgba(110,190,255,.3); cursor:pointer; }
 .sao-substrip button.on { background:rgba(110,190,255,.2); color:#eaf7ff; box-shadow:0 0 6px rgba(110,190,255,.4); }
-.sao-jumps { position:absolute; right:8px; bottom:8px; display:flex; flex-direction:column; gap:3px; }
-.sao-jumpto { width:20px; height:20px; border-radius:50%; display:grid; place-items:center; padding:0; color:#8fc3ea; background:rgba(8,18,32,.85); border:1px solid rgba(110,190,255,.35); cursor:pointer; }
-.sao-jumpto svg { width:10px; height:10px; }
+/* Quiet until you reach for them: invisible until the popout is hovered (a CSS
+   stand-in for the original's scroll-position-aware fade). */
+.sao-jumps { position:absolute; right:8px; bottom:8px; display:flex; flex-direction:column; gap:3px; opacity:0; transform:scale(.85); pointer-events:none; transition:opacity .2s,transform .2s; }
+.sao-popoutwrap:hover .sao-jumps { opacity:.55; transform:none; pointer-events:auto; }
+.sao-jumpto { width:20px; height:20px; border-radius:50%; display:grid; place-items:center; padding:0; color:#fff; background:rgba(8,18,32,.75); border:1px solid rgba(110,190,255,.4); backdrop-filter:blur(1px); cursor:pointer; transition:opacity .2s,background .2s; }
+.sao-jumpto:hover { opacity:1 !important; background:rgba(16,34,56,.9); }
+.sao-jumpto svg { width:10px; height:10px; display:block; }
 .sao-popout-body .hud-bar.sao-svgbar { height:13px; background:none; border:0; overflow:visible; filter:drop-shadow(0 1px 3px rgba(0,0,0,.4)); }
 .sao-popout-body .hud-bar.sao-svgbar.thin { height:8px; margin:2px 0; filter:none; }
 .sao-popout-body .hud-bar.sao-svgbar svg { display:block; width:100%; height:100%; }
