@@ -32,6 +32,45 @@ export const FOG_STARS_BG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" view
 // a simple 8-point star inside a ring, standing in for the original's full woven sigil
 export const FOG_SIGIL_BG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" stroke="#e6e8ef" stroke-width="2" stroke-linejoin="round" opacity=".27"><circle cx="100" cy="100" r="58"/><path d="M100 18 L112 82 L176 100 L112 118 L100 182 L88 118 L24 100 L88 82 Z"/></svg>`);
 
+// The original's builtin "Star" emblem sigil is produced by a procedural line-intersection
+// weave algorithm (fogStarSvgBody() in the source extension, ~120 lines, parameterless). That
+// algorithm was run standalone once and its static output captured here verbatim, rather than
+// porting the live geometry engine -- since it always produces the exact same markup, baking
+// in the result gives pixel-perfect fidelity to the original's builtin sigil asset for a
+// fraction of the code and no maintenance burden.
+const FOG_SIGIL_BODY = `<defs><mask id="m-K1" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff" stroke="none"/><path d="M124.69 125.09 L128.49 120.84 L126.58 117.43 L122.77 121.69 Z" fill="#000" stroke="none"/><path d="M73.42 117.43 L77.23 121.69 L75.31 125.09 L71.51 120.84 Z" fill="#000" stroke="none"/><circle cx="100.00" cy="96.40" r="23.61" fill="#000" stroke="none"/></mask><mask id="m-H" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff" stroke="none"/><path d="M92.22 85.36 L82.89 88.29 L76.45 86.44 L85.78 83.51 Z" fill="#000" stroke="none"/><path d="M123.55 86.44 L114.22 83.51 L107.78 85.36 L117.11 88.29 Z" fill="#000" stroke="none"/><path d="M149.61 98.53 L143.95 96.75 L146.66 93.72 L152.31 95.50 Z" fill="#000" stroke="none"/><path d="M107.71 137.24 L118.11 133.72 L123.12 128.11 L112.73 131.64 Z" fill="#000" stroke="none"/><path d="M53.34 93.72 L47.69 95.50 L50.39 98.53 L56.05 96.75 Z" fill="#000" stroke="none"/><path d="M76.88 128.11 L87.27 131.64 L92.29 137.24 L81.89 133.72 Z" fill="#000" stroke="none"/><path d="M150.47 122.76 L157.07 120.53 L158.74 116.05 L152.14 118.29 Z" fill="#000" stroke="none"/><path d="M41.26 116.05 L47.86 118.29 L49.53 122.76 L42.93 120.53 Z" fill="#000" stroke="none"/><circle cx="100.00" cy="96.40" r="23.61" fill="#000" stroke="none"/></mask><mask id="m-K2" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff" stroke="none"/><path d="M96.05 86.45 L93.33 91.29 L89.68 90.24 L92.40 85.41 Z" fill="#000" stroke="none"/><path d="M110.32 90.24 L107.60 85.41 L103.95 86.45 L106.67 91.29 Z" fill="#000" stroke="none"/><path d="M100.88 77.86 L97.02 84.74 L91.86 86.36 L95.72 79.48 Z" fill="#000" stroke="none"/><path d="M108.14 86.36 L104.28 79.48 L99.12 77.86 L102.98 84.74 Z" fill="#000" stroke="none"/><path d="M128.95 130.95 L126.26 126.16 L129.82 124.95 L132.52 129.74 Z" fill="#000" stroke="none"/><path d="M70.18 124.95 L67.48 129.74 L71.05 130.95 L73.74 126.16 Z" fill="#000" stroke="none"/><path d="M61.95 139.59 L59.25 144.39 L62.12 146.85 L64.81 142.05 Z" fill="#000" stroke="none"/><path d="M137.88 146.85 L135.19 142.05 L138.05 139.59 L140.75 144.39 Z" fill="#000" stroke="none"/><circle cx="100.00" cy="96.40" r="23.61" fill="#000" stroke="none"/></mask><mask id="m-spike" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff" stroke="none"/><circle cx="100.00" cy="98.97" r="57.15" fill="#000" stroke="none"/></mask><mask id="m-inner" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff" stroke="none"/><circle cx="100.00" cy="96.40" r="23.61" fill="#000" stroke="none"/><path d="M28.32 70.97 L100.00 91.55 L171.68 70.97 L240.27 342.47 L-40.27 342.47 Z" fill="#000" stroke="none"/></mask><mask id="m-circle" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff" stroke="none"/><path d="M43.60 95.90 L43.63 101.55 L39.80 102.76 L39.77 97.11 Z" fill="#000" stroke="none"/><path d="M160.20 102.76 L160.23 97.11 L156.40 95.90 L156.37 101.55 Z" fill="#000" stroke="none"/><path d="M126.38 149.04 L132.45 145.07 L137.53 146.43 L131.47 150.40 Z" fill="#000" stroke="none"/><path d="M112.87 158.07 L119.64 155.97 L121.67 151.24 L114.89 153.34 Z" fill="#000" stroke="none"/><path d="M78.33 151.24 L85.11 153.34 L87.13 158.07 L80.36 155.97 Z" fill="#000" stroke="none"/><path d="M62.47 146.43 L68.53 150.40 L73.62 149.04 L67.55 145.07 Z" fill="#000" stroke="none"/><path d="M86.55 43.98 L100.00 5.00 L113.45 43.98 Z" fill="#000" stroke="none"/><path d="M28.32 69.82 L100.00 90.40 L171.68 69.82 L100.00 149.90 Z" fill="#000" stroke="none"/><path d="M78.56 144.93 L100.00 195.00 L121.44 144.93 Z" fill="#000" stroke="#000" stroke-width="2.3" stroke-linejoin="miter"/></mask></defs>    <g opacity=".27" stroke-width="2.3">      <circle cx="100.00" cy="98.97" r="58.30" mask="url(#m-circle)"/>      <path d="M28.32 69.82 L100.00 90.40 L171.68 69.82 L100.00 149.90 Z" mask="url(#m-K1)"/><path d="M12.89 108.40 L100.00 80.97 L187.11 108.40 L100.00 137.90 Z" mask="url(#m-H)"/><path d="M57.99 150.42 L100.00 75.65 L142.01 150.42 L121.44 144.93 L100.00 195.00 L78.56 144.93 Z" mask="url(#m-K2)"/><path d="M86.55 43.98 L100.00 5.00 L113.45 43.98" mask="url(#m-spike)"/><path d="M76.20 83.57 L100.00 16.32 L123.80 83.57" mask="url(#m-inner)"/>      <circle cx="100.00" cy="96.40" r="19.21" stroke-width="2.1"/>    </g>`;
+export const FOG_SIGIL_FULL = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" stroke="#e6e8ef" stroke-linejoin="miter" stroke-miterlimit="20">${FOG_SIGIL_BODY}</svg>`);
+
+// ---- Emblem system: a per-skin, multi-layer, image-based decorative crest shown
+// behind the character name/title (System/Fog only). Ported scope (per explicit
+// product decisions): built-in sigil or URL image sources only (no file upload),
+// multiple stacked layers, and a live drag/pinch/rotate gesture editor -- all
+// mirroring the original's data model and interaction, minus the upload path.
+export const EMBLEM_MAX = 6;
+export const EMBLEM_LAYER_DEFAULT = { src: 'url', url: '', size: 55, x: 0, y: 0, rot: 0, op: 60, shape: 'none', soft: false, tone: 'original', blend: 'normal' };
+export const EMBLEM_BUILTIN_DEFAULT = { src: 'builtin', url: '', size: 77, x: 0, y: -13, rot: 0, op: 100, shape: 'none', soft: false, tone: 'original', blend: 'normal' };
+export const EMBLEM_SRC_LABEL = { builtin: 'Star', url: 'Link' };
+export const EMBLEM_SHAPES = {
+  circle: 'circle(50%)', rounded: 'inset(0 round 16%)',
+  diamond: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)',
+  hexagon: 'polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%)',
+};
+export const EMBLEM_SLIDERS = [
+  ['size', 'Size', 10, 200, '%'], ['x', 'Left / right', -60, 60, ''], ['y', 'Up / down', -60, 140, ''],
+  ['rot', 'Rotate', -180, 180, '°'], ['op', 'Opacity', 5, 100, '%'],
+];
+// a CSS url() that can't be broken out of, whatever the link contains
+const cssUrl = (u) => `url("${String(u).replace(/["\\\n\r]/g, (c) => '\\' + c.charCodeAt(0).toString(16) + ' ')}")`;
+export function emblemBackground(layer) {
+  if (layer.src === 'builtin') return FOG_SIGIL_FULL;
+  if (layer.src === 'url') return /^https?:\/\/\S+$/i.test(String(layer.url).trim()) ? cssUrl(layer.url.trim()) : '';
+  return '';
+}
+/** The absolutely-positioned, initially-hidden backdrop divs each emblem layer paints into. */
+export function emblemLayersHtml(layers) {
+  return layers.map((_, i) => `<div class="sys-emblem" data-layer="${i}"></div>`).join('');
+}
+
 /** Gray Fog's four-pointed star, used for the minimized orb and the status mark. */
 export function fogStarGlyph(fill) {
   return `<path d="M12 2.5 L13.6 10.4 L21.5 12 L13.6 13.6 L12 21.5 L10.4 13.6 L2.5 12 L10.4 10.4 Z" fill="${fill}"/><circle cx="12" cy="12" r="6.3" fill="none" stroke="${fill}" stroke-width="1" opacity=".5"/>`;
@@ -124,6 +163,42 @@ export function sysPanelsHtml(vm) {
     + sysStatTile('matk', 'MATK', st.matk, vm.skin) + sysStatTile('sdef', 'SDEF', st.sdef, vm.skin)
     + sysStatTile('satk', 'SATK', st.satk, vm.skin) + sysStatTile('coin', 'COIN', vm.coin, vm.skin);
   return `<div class="sys-panels"><div class="sys-box">${bars}</div>${stats ? `<div class="sys-box sys-stats">${stats}</div>` : ''}</div>`;
+}
+
+/** The floating "Background images…" editor: layer chips, per-layer controls, drag/gesture hint. */
+export function emblemEditorHtml({ layers, sel, min }) {
+  const l = layers[sel];
+  const opt = (v, t, cur) => `<option value="${v}"${cur === v ? ' selected' : ''}>${t}</option>`;
+  const selFld = (id, label, cur, opts) => `<label class="em-row"><span>${esc(label)}</span><select id="${id}">${opts.map(([v, t]) => opt(v, t, cur)).join('')}</select></label>`;
+  const chips = layers.map((x, i) => `<button type="button" class="em-chip${i === sel ? ' on' : ''}" data-i="${i}" title="Layer ${i + 1}">${i + 1} · ${esc(EMBLEM_SRC_LABEL[x.src] || x.src)}</button>`).join('');
+  const tools = `<div class="em-row em-layers">${chips || `<span class="em-none">No images.</span>`}
+      ${layers.length < EMBLEM_MAX ? `<button type="button" id="em-add" title="Add a layer on top">+ Add</button>` : ''}</div>`;
+  const head = `<div class="em-head"><span>BACKGROUND IMAGES</span><span class="em-headbtns">
+      <button type="button" id="em-fold" title="${min ? 'Show the controls' : 'Fold the controls down to see the panel'}">${min ? '▴' : '▾'}</button><button type="button" id="em-done">Done</button></span></div>`;
+  if (min) return `<div id="rpg-emblem-ed" class="rpg-emblem-ed min">${head}${l ? tools : ''}
+      <p class="em-hint">Drag the panel to move layer ${sel + 1}; pinch or scroll to resize, twist or Shift+scroll to rotate.</p></div>`;
+  if (!l) return `<div id="rpg-emblem-ed" class="rpg-emblem-ed">
+      ${head}${tools}
+      <p class="em-hint">Add a layer to use the star, or a picture from a link. Layers stack bottom to top.</p></div>`;
+  return `<div id="rpg-emblem-ed" class="rpg-emblem-ed">
+      ${head}
+      ${tools}
+      <div class="em-row em-btns">
+        <button type="button" id="em-down" ${sel === 0 ? 'disabled' : ''} title="Move this layer down">◀ Lower</button>
+        <button type="button" id="em-up" ${sel >= layers.length - 1 ? 'disabled' : ''} title="Move this layer up">Raise ▶</button>
+        <button type="button" id="em-remove" title="Remove this layer">✕ Remove</button>
+      </div>
+      ${selFld('em-src', 'Image', l.src, [['builtin', 'Star (built in)'], ['url', 'From a link']])}
+      ${l.src === 'url' ? `<div class="em-row"><input id="em-url" type="url" inputmode="url" placeholder="https://example.com/image.png" value="${esc(l.url)}"><button type="button" id="em-url-go">Use</button></div>` : ''}
+      ${EMBLEM_SLIDERS.map(([k, label, min2, max2, unit]) => `<label class="em-row"><span>${esc(label)}</span>
+        <input type="range" class="em-slide" data-k="${k}" data-unit="${unit}" min="${min2}" max="${max2}" step="1" value="${l[k]}"><b>${l[k]}${unit}</b></label>`).join('')}
+      ${selFld('em-shape', 'Shape', l.shape, [['none', 'As it is'], ['circle', 'Circle'], ['rounded', 'Rounded square'], ['diamond', 'Diamond'], ['hexagon', 'Hexagon']])}
+      ${selFld('em-soft', 'Edges', l.soft ? 'soft' : 'hard', [['hard', 'Sharp'], ['soft', 'Fade out']])}
+      ${selFld('em-tone', 'Colour', l.tone, [['original', 'Original'], ['silver', 'Silver (greyscale)'], ['dim', 'Dimmed']])}
+      ${selFld('em-blend', 'Blend', l.blend, [['normal', 'Normal'], ['screen', 'Glow (dark parts vanish)'], ['soft', 'Soft light']])}
+      <div class="em-row em-btns"><button type="button" id="em-reset">Reset this layer's position and look</button></div>
+      <p class="em-hint">Drag on the panel above to move this layer; pinch or scroll to resize, twist or Shift+scroll to rotate. Fold the controls (▾) to see more. Layers stack bottom to top. ${l.src === 'url' ? 'Any public image link; some sites block showing their images elsewhere. ' : ''}Glow suits a light picture on a black background.</p>
+    </div>`;
 }
 
 /** Gray Fog's day-of-month-as-roman-numeral flourish, under the STATUS plate. */
@@ -325,6 +400,45 @@ export const PANEL_CSS = `
 .rpg-hud[data-skin=fog] #hud-fog-dock .fog-dock-star { width:20px; height:20px; overflow:visible; }
 .rpg-hud[data-skin=fog] .hud-foot.fog-dock.open #hud-fog-dock .fog-dock-star { animation:hudFogSpin 14s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .rpg-hud[data-skin=fog] .hud-foot.fog-dock.open #hud-fog-dock .fog-dock-star { animation:none; } }
+
+/* ---------- Emblem system: background crest layers + its editor ----------
+   z-index:-1 (as the source extension uses) only paints behind later siblings
+   when some ancestor actually establishes a stacking context; .rpg-hud here
+   is position:relative with no explicit z-index, so it doesn't, and a -1
+   child would paint behind the panel's own background instead -- invisible.
+   Leaving this at the implicit stacking level (painted in DOM order, so first
+   and therefore furthest back among same-level boxes) gives the intended
+   result: a faint watermark behind the header/bars text, in front of the
+   panel's own background. */
+.rpg-hud[data-skin=system] .sys-emblem, .rpg-hud[data-skin=fog] .sys-emblem { position:absolute; pointer-events:none; display:none; background-position:center; background-repeat:no-repeat; }
+.rpg-emblem-ed { position:absolute; left:8px; right:8px; bottom:8px; max-height:60%; overflow:auto; z-index:100000; box-sizing:border-box;
+  padding:8px 10px; font-size:.8em; color:var(--hud-text);
+  background:rgba(8,10,16,.96); border:1px solid var(--hud-accent); box-shadow:0 0 12px var(--sg);
+  transition:background .15s, border-color .15s, box-shadow .15s; }
+.rpg-emblem-ed .em-head { display:flex; justify-content:space-between; align-items:center; letter-spacing:.18em; color:var(--hud-accent);
+  margin-bottom:6px; text-shadow:0 0 6px var(--sg); }
+.rpg-emblem-ed .em-row { display:flex; align-items:center; gap:8px; margin:5px 0; }
+.rpg-emblem-ed .em-row > span { flex:0 0 78px; color:var(--hud-muted); }
+.rpg-emblem-ed .em-row input[type=range] { flex:1; min-width:0; accent-color:var(--hud-accent); }
+.rpg-emblem-ed .em-row b { flex:0 0 38px; text-align:right; font-weight:500; }
+.rpg-emblem-ed select, .rpg-emblem-ed input[type=url] { flex:1; min-width:0; }
+.rpg-emblem-ed button { white-space:nowrap; }
+.rpg-emblem-ed .em-btns { justify-content:flex-end; flex-wrap:wrap; }
+.rpg-emblem-ed .em-layers { flex-wrap:wrap; gap:5px; }
+.rpg-emblem-ed .em-chip.on { border-color:var(--hud-accent); box-shadow:inset 0 0 6px var(--sg); color:#fff; }
+.rpg-emblem-ed button:disabled { opacity:.35; cursor:default; }
+.rpg-emblem-ed .em-none { color:var(--hud-muted); flex:1; }
+.rpg-emblem-ed .em-hint { margin:6px 0 0; color:var(--hud-muted); font-size:.92em; line-height:1.35; }
+.rpg-emblem-ed .em-headbtns { display:flex; gap:6px; }
+.rpg-emblem-ed.min { max-height:none; }
+.rpg-emblem-ed.min .em-hint { margin-top:4px; }
+/* while holding a slider, the editor turns see-through except for that slider, so the picture behind can be seen */
+.rpg-emblem-ed.peek { background:transparent; border-color:transparent; box-shadow:none; overflow:hidden; }
+.rpg-emblem-ed.peek > *:not(.em-active) { opacity:0; transition:opacity .15s; }
+.rpg-emblem-ed.peek .em-active { background:rgba(8,10,16,.88); outline:1px solid var(--hud-accent); padding:4px 6px; margin:0 -6px; }
+#rpg-emblem-drag { position:absolute; inset:0; z-index:99998; cursor:move; touch-action:none; background:transparent; }
+.rpg-hud[data-skin=system] .em-guide, .rpg-hud[data-skin=fog] .em-guide { position:absolute; z-index:99997; pointer-events:none; display:none; box-sizing:border-box;
+  border:1px dashed var(--hud-accent); box-shadow:0 0 0 1px rgba(0,0,0,.5), 0 0 8px var(--sg); }
 
 /* ---------- minimized ----------
    The original never shrinks to a plain circle for Classic/System -- it

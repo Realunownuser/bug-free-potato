@@ -414,6 +414,13 @@ export function setup() {
       await spindle.userStorage.setJson('settings.json', settings, userId ? { userId } : {});
       spindle.sendToFrontend({ type: 'settings', settings }, userId);
     }
+    if (payload.type === 'set_emblem_layers') {
+      if (['system', 'fog'].includes(payload.skin) && Array.isArray(payload.layers)) {
+        settings.emblemLayers = { ...(settings.emblemLayers || {}), [payload.skin]: payload.layers };
+        await spindle.userStorage.setJson('settings.json', settings, userId ? { userId } : {});
+        spindle.sendToFrontend({ type: 'settings', settings }, userId);
+      }
+    }
     if (payload.type === 'unblock_bond') {
       try {
         const chatId = payload.chatId || await activeChatId(userId);

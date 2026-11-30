@@ -2,7 +2,7 @@ import { advanceWorldTime, buildPipeString, defaultRpgState, normalizeBondName, 
 import { setupNotes } from './notes.js';
 import { setupLore } from './lore.js';
 import { setupLog } from './log.js';
-import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct, fogStarGlyph, sysIcon } from './panel';
+import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct, fogStarGlyph, sysIcon, emblemLayersHtml, emblemBackground, emblemEditorHtml, EMBLEM_SHAPES, EMBLEM_SLIDERS, EMBLEM_LAYER_DEFAULT, EMBLEM_BUILTIN_DEFAULT, EMBLEM_MAX } from './panel';
 
 /** The minimized widget's size, per skin: a narrow edge-tab shape for Classic/System
  * (matching the original's docked tab), a round orb only for Gray Fog (matching
@@ -210,7 +210,9 @@ export function setup(ctx) {
   let confirmAction = null;
 
   function settingsControls() {
-    return `<section><h3>HUD preferences</h3><div class="rpg-grid"><label class="rpg-field"><span>Visual style</span><select data-hud-theme>${SKINS.map(([value, label]) => `<option value="${value}" ${normalizeSkin(theme) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label><input type="checkbox" data-compact ${compact ? 'checked' : ''}> Compact layout</label></div><label><input type="checkbox" data-inject ${autoInject ? 'checked' : ''}> Add RPG state to generation prompt</label><p class="muted">Preferences are saved to your Lumiverse user storage. State is read from the latest assistant message containing &lt;rpg_state&gt;.</p><div class="rpg-actions"><button type="button" data-export-settings>Export settings</button><button type="button" data-import-settings>Import settings</button><button type="button" data-reset-settings>Reset preferences</button><button type="button" data-reset-layout>Reset panel size &amp; position</button></div><label class="rpg-field"><span>Transfer code</span><textarea data-settings-code rows="3" spellcheck="false" placeholder="Paste an RPGHUD-1 transfer code here"></textarea></label>${blockedBonds.length ? `<details><summary>Ignored historical bonds (${blockedBonds.length})</summary><ul>${blockedBonds.map((name, index) => `<li>${escapeHtml(name)} <button type="button" data-unblock-bond="${index}" ${!state?.chatId ? 'disabled' : ''}>Unblock</button></li>`).join('')}</ul></details>` : ''}</section>`;
+    const skin = normalizeSkin(theme);
+    const emblemButton = skin !== 'classic' ? `<div class="rpg-actions"><button type="button" data-emblem-open>Background images…</button></div>` : '';
+    return `<section><h3>HUD preferences</h3><div class="rpg-grid"><label class="rpg-field"><span>Visual style</span><select data-hud-theme>${SKINS.map(([value, label]) => `<option value="${value}" ${normalizeSkin(theme) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label><input type="checkbox" data-compact ${compact ? 'checked' : ''}> Compact layout</label></div><label><input type="checkbox" data-inject ${autoInject ? 'checked' : ''}> Add RPG state to generation prompt</label>${emblemButton}<p class="muted">Preferences are saved to your Lumiverse user storage. State is read from the latest assistant message containing &lt;rpg_state&gt;.</p><div class="rpg-actions"><button type="button" data-export-settings>Export settings</button><button type="button" data-import-settings>Import settings</button><button type="button" data-reset-settings>Reset preferences</button><button type="button" data-reset-layout>Reset panel size &amp; position</button></div><label class="rpg-field"><span>Transfer code</span><textarea data-settings-code rows="3" spellcheck="false" placeholder="Paste an RPGHUD-1 transfer code here"></textarea></label>${blockedBonds.length ? `<details><summary>Ignored historical bonds (${blockedBonds.length})</summary><ul>${blockedBonds.map((name, index) => `<li>${escapeHtml(name)} <button type="button" data-unblock-bond="${index}" ${!state?.chatId ? 'disabled' : ''}>Unblock</button></li>`).join('')}</ul></details>` : ''}</section>`;
   }
 
   const textLines = (value) => (value ?? []).map((item) => typeof item === 'object' ? item.name ?? '' : item).join('\n');
@@ -371,6 +373,208 @@ export function setup(ctx) {
   let fogDockOpen = false;
   let manageOpen = false;
   let adjustOpen = false;
+
+  // ======================= emblem system (System/Fog background crest) =======================
+  // Per-skin, multi-layer decorative image shown behind the character name/title. Layers are
+  // kept here (mirrored from the backend-persisted `settings.emblemLayers[skin]`, same place
+  // theme/compact live) and pushed back to the backend whenever they change. Live drag/pinch/
+  // rotate editing mutates this local copy immediately for smooth visual feedback and only
+  // sends the result to the backend when a gesture or slider interaction ends.
+  let emblemEditOpen = false;
+  let emblemEdMin = false; // the editor folded down to its header, to see more of the panel
+  let emblemSel = 0;
+  let emblemLayersSetting = {}; // { system?: Layer[], fog?: Layer[] } -- mirrors settings.emblemLayers
+  function emblemLayers(skin = normalizeSkin(theme)) {
+    const saved = emblemLayersSetting?.[skin];
+    if (Array.isArray(saved)) return saved.map((l) => ({ ...EMBLEM_LAYER_DEFAULT, ...l }));
+    return skin === 'fog' ? [{ ...EMBLEM_BUILTIN_DEFAULT, id: 'builtin' }] : [];
+  }
+  function sendEmblemLayers(layers, skin = normalizeSkin(theme)) {
+    ctx.sendToBackend({ type: 'set_emblem_layers', skin, layers });
+  }
+  function setEmblemLayer(i, patch, send = true, skin = normalizeSkin(theme)) {
+    const layers = emblemLayers(skin);
+    if (!layers[i]) return;
+    layers[i] = { ...layers[i], ...patch };
+    emblemLayersSetting = { ...emblemLayersSetting, [skin]: layers };
+    if (send) sendEmblemLayers(layers, skin);
+  }
+  function emblemAdd() {
+    const skin = normalizeSkin(theme), layers = emblemLayers(skin);
+    if (layers.length >= EMBLEM_MAX) return;
+    layers.push({ ...EMBLEM_LAYER_DEFAULT, id: `l${Date.now().toString(36)}` });
+    emblemLayersSetting = { ...emblemLayersSetting, [skin]: layers };
+    emblemSel = layers.length - 1;
+    sendEmblemLayers(layers, skin);
+    render();
+  }
+  function emblemRemove(i) {
+    const skin = normalizeSkin(theme), layers = emblemLayers(skin);
+    layers.splice(i, 1);
+    emblemLayersSetting = { ...emblemLayersSetting, [skin]: layers };
+    emblemSel = Math.max(0, Math.min(i, layers.length - 1));
+    sendEmblemLayers(layers, skin);
+    render();
+  }
+  function emblemMove(i, d) {
+    const skin = normalizeSkin(theme), layers = emblemLayers(skin), j = i + d;
+    if (j < 0 || j >= layers.length) return;
+    [layers[i], layers[j]] = [layers[j], layers[i]];
+    emblemLayersSetting = { ...emblemLayersSetting, [skin]: layers };
+    emblemSel = j;
+    sendEmblemLayers(layers, skin);
+    render();
+  }
+  function emblemReset(i) {
+    const skin = normalizeSkin(theme), layers = emblemLayers(skin), l = layers[i];
+    if (!l) return;
+    const base = l.src === 'builtin' ? EMBLEM_BUILTIN_DEFAULT : EMBLEM_LAYER_DEFAULT;
+    layers[i] = { ...base, src: l.src, url: l.url, id: l.id };
+    emblemLayersSetting = { ...emblemLayersSetting, [skin]: layers };
+    sendEmblemLayers(layers, skin);
+    render();
+  }
+  /** Positions each .sys-emblem backdrop div (and the editor's selection guide) from layer data. */
+  function applyEmblem(container) {
+    if (!container) return;
+    const skin = normalizeSkin(theme), layers = emblemLayers(skin);
+    const W = container.clientWidth || layout.w || 300;
+    container.querySelectorAll('.sys-emblem[data-layer]').forEach((el) => {
+      const l = layers[Number(el.dataset.layer)];
+      const bg = l ? emblemBackground(l) : '';
+      if (!bg) { el.style.display = 'none'; return; }
+      const size = W * l.size / 100, clip = EMBLEM_SHAPES[l.shape] || 'none';
+      const mask = l.soft ? 'radial-gradient(closest-side, #000 55%, transparent 100%)' : 'none';
+      Object.assign(el.style, {
+        display: 'block', width: `${size}px`, height: `${size}px`, top: `${(W * l.y / 100).toFixed(1)}px`,
+        left: `calc(50% + ${(W * l.x / 100).toFixed(1)}px)`, transform: `translateX(-50%) rotate(${l.rot}deg)`,
+        backgroundImage: bg, backgroundSize: l.shape === 'none' ? 'contain' : 'cover',
+        opacity: String(l.op / 100), clipPath: clip, webkitClipPath: clip, maskImage: mask, webkitMaskImage: mask,
+        filter: l.tone === 'silver' ? 'grayscale(1) brightness(1.05) contrast(.95)' : l.tone === 'dim' ? 'grayscale(.5) brightness(.75)' : 'none',
+        mixBlendMode: l.blend === 'screen' ? 'screen' : l.blend === 'soft' ? 'soft-light' : 'normal',
+      });
+    });
+    const guide = container.querySelector('.em-guide'), g = layers[emblemSel];
+    if (guide) {
+      if (!g) { guide.style.display = 'none'; return; }
+      const size = W * g.size / 100;
+      Object.assign(guide.style, {
+        display: 'block', width: `${size}px`, height: `${size}px`, top: `${(W * g.y / 100).toFixed(1)}px`,
+        left: `calc(50% + ${(W * g.x / 100).toFixed(1)}px)`, transform: `translateX(-50%) rotate(${g.rot}deg)`,
+        borderRadius: g.shape === 'circle' ? '50%' : g.shape === 'rounded' ? '18%' : '0',
+      });
+    }
+  }
+  /** Move, resize and turn the selected layer by dragging/pinching/twisting on the panel itself. */
+  function bindEmblemDrag(container) {
+    const pad = container.querySelector('#rpg-emblem-drag');
+    if (!pad) return;
+    const skin = normalizeSkin(theme), i = emblemSel;
+    const lim = Object.fromEntries(EMBLEM_SLIDERS.map(([k, , min, max]) => [k, [min, max]]));
+    const clamp = (k, v) => Math.max(lim[k][0], Math.min(lim[k][1], Math.round(v)));
+    const W = () => container.clientWidth || 300;
+    const set = (patch) => {
+      const l = emblemLayers(skin)[i];
+      if (!l) return;
+      const out = {};
+      for (const k of Object.keys(patch)) out[k] = k === 'rot' ? ((Math.round(patch[k]) + 540) % 360) - 180 : clamp(k, patch[k]);
+      setEmblemLayer(i, out, false, skin);
+      applyEmblem(container);
+      for (const k of Object.keys(out)) {
+        const el = container.querySelector(`.em-slide[data-k="${k}"]`);
+        if (el) { el.value = out[k]; el.nextElementSibling.textContent = out[k] + el.dataset.unit; }
+      }
+    };
+    const pts = new Map();
+    let start = null;
+    const snapshot = () => {
+      const l = emblemLayers(skin)[i];
+      const p = [...pts.values()];
+      const g = p.length > 1 ? { d: Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y), a: Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x),
+        cx: (p[0].x + p[1].x) / 2, cy: (p[0].y + p[1].y) / 2 } : { cx: p[0].x, cy: p[0].y };
+      start = { l: { ...l }, ...g, n: p.length };
+    };
+    pad.onpointerdown = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (!emblemLayers(skin)[i]) return;
+      pad.setPointerCapture?.(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      snapshot();
+    };
+    pad.onpointermove = (e) => {
+      if (!pts.has(e.pointerId) || !start) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const p = [...pts.values()], w = W(), L = start.l;
+      if (p.length === 1 && start.n === 1) {
+        set({ x: L.x + (p[0].x - start.cx) / w * 100, y: L.y + (p[0].y - start.cy) / w * 100 });
+      } else if (p.length > 1 && start.n > 1) {
+        const d = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y), a = Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x);
+        const cx = (p[0].x + p[1].x) / 2, cy = (p[0].y + p[1].y) / 2;
+        set({ size: L.size * d / Math.max(1, start.d), rot: L.rot + (a - start.a) * 180 / Math.PI,
+          x: L.x + (cx - start.cx) / w * 100, y: L.y + (cy - start.cy) / w * 100 });
+      }
+    };
+    const lift = (e) => {
+      if (!pts.delete(e.pointerId)) return;
+      if (pts.size) snapshot(); else { start = null; sendEmblemLayers(emblemLayers(skin), skin); }
+    };
+    pad.onpointerup = lift; pad.onpointercancel = lift;
+    pad.onclick = (e) => e.stopPropagation();
+    let wheelSave = 0;
+    pad.onwheel = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const l = emblemLayers(skin)[i];
+      if (!l) return;
+      const step = e.deltaY < 0 ? 1 : -1;
+      set(e.shiftKey ? { rot: l.rot + step * 3 } : { size: l.size + step * 2 });
+      clearTimeout(wheelSave); wheelSave = setTimeout(() => sendEmblemLayers(emblemLayers(skin), skin), 400);
+    };
+  }
+  /** Wires up the editor's own controls: sliders, selects, layer chips and buttons. */
+  function bindEmblemEditor(container) {
+    const box = container.querySelector('#rpg-emblem-ed');
+    if (!box) return;
+    box.onclick = (e) => e.stopPropagation();
+    box.onkeydown = (e) => e.stopPropagation();
+    const skin = normalizeSkin(theme), i = emblemSel;
+    box.querySelectorAll('.em-slide').forEach((el) => {
+      el.onpointerdown = () => {
+        box.classList.add('peek');
+        el.closest('.em-row')?.classList.add('em-active');
+        const end = () => { box.classList.remove('peek'); el.closest('.em-row')?.classList.remove('em-active');
+          window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); };
+        window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+      };
+      el.oninput = () => {
+        setEmblemLayer(i, { [el.dataset.k]: Number(el.value) }, false, skin);
+        el.nextElementSibling.textContent = el.value + el.dataset.unit;
+        applyEmblem(container);
+      };
+      el.onchange = () => sendEmblemLayers(emblemLayers(skin), skin);
+    });
+    const onSel = (id, fn) => { const el = box.querySelector('#' + id); if (el) el.onchange = () => fn(el.value); };
+    onSel('em-src', (v) => { setEmblemLayer(i, { src: v }, true, skin); render(); });
+    onSel('em-shape', (v) => { setEmblemLayer(i, { shape: v }, true, skin); applyEmblem(container); });
+    onSel('em-soft', (v) => { setEmblemLayer(i, { soft: v === 'soft' }, true, skin); applyEmblem(container); });
+    onSel('em-tone', (v) => { setEmblemLayer(i, { tone: v }, true, skin); applyEmblem(container); });
+    onSel('em-blend', (v) => { setEmblemLayer(i, { blend: v }, true, skin); applyEmblem(container); });
+    const btn = (id, fn) => { const el = box.querySelector('#' + id); if (el) el.onclick = (e) => { e.stopPropagation(); fn(); }; };
+    box.querySelectorAll('.em-chip').forEach((el) => { el.onclick = (e) => { e.stopPropagation(); emblemSel = Number(el.dataset.i); render(); }; });
+    btn('em-done', () => { emblemEditOpen = false; emblemEdMin = false; render(); });
+    btn('em-fold', () => { emblemEdMin = !emblemEdMin; render(); });
+    bindEmblemDrag(container);
+    btn('em-add', emblemAdd);
+    btn('em-remove', () => emblemRemove(i));
+    btn('em-down', () => emblemMove(i, -1));
+    btn('em-up', () => emblemMove(i, 1));
+    btn('em-reset', () => emblemReset(i));
+    btn('em-url-go', () => {
+      const url = String(box.querySelector('#em-url')?.value || '').trim();
+      if (!/^https?:\/\/\S+$/i.test(url)) { notice = "That doesn't look like a web link (it should start with https://)."; render(); return; }
+      setEmblemLayer(i, { url }, true, skin);
+      applyEmblem(container);
+    });
+  }
   const setTab = (id) => {
     layout.tab = id; overlay = null; saveLayout(); render();
     embeds[id]?.activate.forEach((handler) => { try { handler(); } catch { /* ignore */ } });
@@ -545,8 +749,13 @@ export function setup(ctx) {
   }
   function panelHtml() {
     const skin = normalizeSkin(theme);
+    const sys = skin !== 'classic';
+    // Background emblem layers paint behind every branch below (header, overlays, the no-state
+    // screen) the same way the original always emits them first, unconditionally of what else
+    // is showing -- only their own per-layer background image decides whether anything appears.
+    const emblemLayersMarkup = sys ? emblemLayersHtml(emblemLayers(skin)) : '';
     if (!state) {
-      return `<div class="hud-head" data-drag><div class="who"><span style="font-size:1.2em">⭐</span><b style="color:var(--hud-accent)">RPG HUD</b></div><div class="ctl"><button type="button" id="hud-min" title="Minimize">_</button></div></div>
+      return `${emblemLayersMarkup}<div class="hud-head" data-drag><div class="who"><span style="font-size:1.2em">⭐</span><b style="color:var(--hud-accent)">RPG HUD</b></div><div class="ctl"><button type="button" id="hud-min" title="Minimize">_</button></div></div>
         ${notice ? `<div class="hud-notice">${escapeHtml(notice)}</div>` : ''}<div class="hud-body" style="height:${layout.bodyH}px">${overlay === 'settings' ? settingsHtml() : overlay === 'help' ? helpHtml() : overlay === 'log' ? logHtml() : `<p>${escapeHtml(error || 'No RPG state found in the latest assistant messages.')}</p><p class="muted">Ask the model to end each reply with an &lt;rpg_state&gt; block, then press ↻.</p>${scanDebugHtml()}`}</div>${footerHtml()}`;
     }
     const vm = viewModel(skin);
@@ -556,17 +765,23 @@ export function setup(ctx) {
       // squeezed into whatever was left (unusable on a small/compact widget). Show just
       // the drag bar, then let the overlay take the rest of the panel at its natural height.
       const overlayHtml = overlay === 'settings' ? settingsHtml() : overlay === 'help' ? helpHtml() : logHtml();
-      return `${headHtml(vm)}
+      return `${emblemLayersMarkup}${headHtml(vm)}
         <div class="hud-body" style="height:auto">${overlayHtml}</div>
         ${footerHtml()}`;
     }
     const notices = noticesHtml();
-    return `${topHtml(vm)}
+    // The emblem editor floats as an absolute overlay atop the normal panel (header, bars, tabs
+    // and body all stay visible/underneath), with a full-cover drag-capture pad that intercepts
+    // gestures on the panel itself while it's open -- the same layering the original uses.
+    const emblemEditorMarkup = sys && emblemEditOpen
+      ? `<div id="rpg-emblem-drag" title="Drag to move the picture. Pinch or scroll to resize; twist with two fingers (or Shift+scroll) to rotate."></div><div class="em-guide"></div>${emblemEditorHtml({ layers: emblemLayers(skin), sel: emblemSel, min: emblemEdMin })}`
+      : '';
+    return `${emblemLayersMarkup}${topHtml(vm)}
       <details class="hud-adjust" data-adjust ${adjustOpen ? 'open' : ''}><summary>Adjust ${escapeHtml(vm.ent.name || 'player')}</summary>${entityControls(vm.ent, vm.isVehicle ? 'vehicle' : viewRef, savePending)}</details>
       ${notices ? `<div class="hud-notices">${notices}</div>` : ''}
       ${tabStrip(layout.tab)}
       <div class="hud-body" style="height:${layout.bodyH}px">${bodyHtml(vm)}</div>
-      ${hostiles(state.enemies, partyIndex('enemies'))}${footerHtml()}`;
+      ${hostiles(state.enemies, partyIndex('enemies'))}${footerHtml()}${emblemEditorMarkup}`;
   }
   function render() {
     const skin = normalizeSkin(theme);
@@ -588,11 +803,17 @@ export function setup(ctx) {
     const tabScroll = root.querySelector('.hud-tabs')?.scrollLeft ?? 0;
     renderInner();
     if (!editing) {
+      const emblemLayerCount = emblemLayers(skin).length;
+      if (emblemSel >= emblemLayerCount) emblemSel = Math.max(0, emblemLayerCount - 1);
       root.innerHTML = panelHtml();
       const slot = root.querySelector('[data-embed-slot]');
       if (slot && embeds[slot.dataset.embedSlot]) slot.appendChild(embeds[slot.dataset.embedSlot].holder);
       bindStateHandlers();
       bindActions();
+      if (skin !== 'classic') {
+        applyEmblem(root);
+        if (emblemEditOpen) bindEmblemEditor(root);
+      }
       const body = root.querySelector('.hud-body'); if (body) body.scrollTop = bodyScroll;
       const tabs = root.querySelector('.hud-tabs'); if (tabs) tabs.scrollLeft = tabScroll;
     } else {
@@ -904,6 +1125,7 @@ export function setup(ctx) {
       render();
       ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget });
     });
+    root.querySelector('[data-emblem-open]')?.addEventListener('click', () => { overlay = null; emblemEditOpen = true; render(); });
     root.querySelector('[data-float-widget]')?.addEventListener('change', (event) => {
       showFloatWidget = event.currentTarget.checked;
       render();
@@ -951,7 +1173,7 @@ export function setup(ctx) {
 
   const unsubBackend = ctx.onBackendMessage((payload) => {
     if (payload?.type === 'state') { state = payload.state ? { ...payload.state, chatId: payload.chatId, messageId: payload.messageId } : null; rawBlock = payload.rawBlock || null; diagnostics = payload.diagnostics || []; listChanges = payload.changes || []; changeKey = payload.changeKey || null; truncatedBlock = Boolean(payload.truncated); scanDebug = payload.found ? null : { ...(payload.scanDebug || {}), chatId: payload.chatId, messageCount: payload.messageCount }; error = payload.found ? '' : 'No RPG state block found in this chat.'; editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; pendingManualChanges = null; savePending = false; weekdayPending = false; restoringDescription = null; confirmAction = null; notice = ''; render(); }
-    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
+    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); emblemLayersSetting = payload.settings?.emblemLayers && typeof payload.settings.emblemLayers === 'object' ? payload.settings.emblemLayers : emblemLayersSetting; if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
     if (payload?.type === 'saved') { editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; savePending = false; notice = 'State saved to the latest assistant message.'; render(); }
     if (payload?.type === 'history_cleanup_available') { pendingCleanup = { chatId: payload.chatId, bonds: payload.bonds || [], timers: payload.timers || [] }; confirmCleanup = false; cleanupPending = false; render(); }
     if (payload?.type === 'history_scrubbed') { pendingCleanup = null; confirmCleanup = false; cleanupPending = false; notice = `Cleaned ${payload.changed || 0} earlier message(s) and swipe(s).`; render(); }
