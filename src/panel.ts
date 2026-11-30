@@ -766,10 +766,12 @@ button.sao-jumpto:hover { opacity:1 !important; background:rgba(40,40,44,.85); }
 .sao-clock-face { width:72px; height:72px; margin:0 auto; color:#f2f0e8; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
 .sao-clock-face svg { width:100%; height:100%; }
 .sao-clock-date { margin-top:4px; font-size:.78em; color:#cfcbc1; letter-spacing:.04em; }
-/* Digital clock: no card, no backing -- just the readout floating directly
- * over whatever's behind it, matching the original's own SAO clock. */
-.sao-clock.sao-clock-digital { width:auto; height:auto; background:none; border:0; box-shadow:none; backdrop-filter:none; border-radius:0;
-  padding:0; display:flex; align-items:center; gap:9px; text-align:left; cursor:grab; }
+/* Digital clock: the original floats this with no card at all, assuming a
+ * custom full-bleed background sits behind it -- but Lumiverse has no such
+ * backdrop to rely on, so (like the vitals card) it keeps the same dark
+ * translucent backing as the analog face, just sized to fit its own
+ * row-layout content instead of filling a fixed box. */
+.sao-clock.sao-clock-digital { width:auto; height:auto; display:flex; align-items:center; gap:9px; text-align:left; cursor:grab; padding:9px 14px; }
 .sao-clock-digital .sao-clock-dot { width:9px; height:9px; border-radius:50%; flex:0 0 auto; box-shadow:0 0 6px currentColor; }
 .sao-clock-digital .sao-clock-glyph { font-size:1.3em; line-height:1; flex:0 0 auto; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
 .sao-clock-digital .sao-clock-stack { display:flex; flex-direction:column; line-height:1.15; }

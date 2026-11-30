@@ -280,7 +280,7 @@ export function setup(ctx) {
     if (saoClockRoot) {
       saoClockRoot.innerHTML = saoClockHtml(vm, saoClockStyle);
       saoClockRoot.style.setProperty('--sao-font', font);
-      saoClockWidget?.setSize?.(...(saoClockStyle === 'digital' ? [176, 54] : [116, 108]));
+      saoClockWidget?.setSize?.(...(saoClockStyle === 'digital' ? [196, 68] : [116, 108]));
     }
   }
 
