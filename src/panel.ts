@@ -405,7 +405,7 @@ export const PANEL_CSS = `
 .hud-tab.on { background:var(--hud-accent); color:#000; font-weight:bold; }
 .hud-body { overflow-y:auto; font-size:.8em; padding:5px; background:rgba(0,0,0,.35); border:1px solid #2a2a2a; }
 .hud-body .li { padding:4px 0; border-bottom:1px solid #333; }
-.hud-body .li .sub { font-size:.75em; margin-left:8px; opacity:.85; line-height:1.2; }
+.hud-body .li .sub { font-size:.75em; margin-left:8px; opacity:.9; line-height:1.2; }
 .hud-body .empty { opacity:.5; font-style:italic; }
 .hud-unit { margin-bottom:8px; }
 .hud-unit .top { display:flex; justify-content:space-between; color:#aaa; font-size:.85em; gap:8px; }
@@ -1049,7 +1049,13 @@ export function itemList(items, emptyText) {
     const text = raw.replace(/\s*\[\s*x?\s*\]\s*$/i, '');
     const progress = text.match(/:\s*(\d+)\s*\/\s*(\d+)/);
     const sub = progress ? `<div class="hud-bar thin" style="background:#444"><i style="width:${pct(progress[1], progress[2])}%;background:#7e57c2"></i></div>` : '';
-    const detail = typeof item === 'object' ? [item.cost, item.type, item.effect].filter(Boolean).map(esc).join(' | ') : '';
+    const detail = typeof item === 'object'
+      ? [
+          item.cost ? `<span style="color:#90caf9">${esc(item.cost)}</span>` : '',
+          item.type ? `<span style="color:#aaa">${esc(item.type)}</span>` : '',
+          item.effect ? `<span style="color:#bbb;font-style:italic">${esc(item.effect)}</span>` : '',
+        ].filter(Boolean).join(' | ')
+      : '';
     return `<div class="li">• ${equipped ? '<span style="color:#C0A040">★</span> ' : ''}${esc(text)}${detail ? `<div class="sub">${detail}</div>` : ''}${sub}</div>`;
   }).join('');
 }
