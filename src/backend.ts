@@ -124,9 +124,36 @@ async function activeChatId(userId) {
   catch (error) { spindle.log.warn('RPG HUD: could not read the active chat', error); return null; }
 }
 
+function describeLoreTrigger(item, titleById) {
+  const prov = item?.activationProvenance;
+  if (!prov || typeof prov !== 'object') return { kind: 'unknown' };
+  if (prov.origin === 'constant') return { kind: 'constant' };
+  if (prov.origin === 'sticky') return { kind: 'sticky' };
+  if (prov.origin === 'vector') return { kind: 'vector' };
+  if (prov.origin !== 'keyword') return { kind: 'unknown' };
+  const activationPass = Number(prov.activationPass) || 0;
+  const matchedPrimaryKeys = Array.isArray(prov.matchedPrimaryKeys) ? prov.matchedPrimaryKeys : [];
+  const matchedSecondaryKeys = Array.isArray(prov.matchedSecondaryKeys) ? prov.matchedSecondaryKeys : [];
+  const exact = prov.exactMatch;
+  const base = { activationPass, matchedPrimaryKeys, matchedSecondaryKeys, configuredPattern: exact?.configuredPattern || null };
+  const source = exact?.source;
+  if (source?.kind === 'message') {
+    return { ...base, kind: 'chat', messageId: source.messageId, messageOffset: source.messageOffset, start: source.start, end: source.end };
+  }
+  if (source?.kind === 'recursive_entry') {
+    return { ...base, kind: 'recursion', parentEntryId: source.entryId, parentEntryTitle: titleById.get(source.entryId) || 'Unknown entry', start: source.start, end: source.end };
+  }
+  if (source?.kind === 'mixed_or_unavailable') {
+    return { ...base, kind: activationPass > 0 ? 'recursion' : 'chat', ambiguous: true };
+  }
+  // keyword match reported with no locator at all (older host/edge case) -- fall back to the pass number alone.
+  return { ...base, kind: activationPass > 0 ? 'recursion' : 'chat', unlocated: true };
+}
+
 async function collectLoreEntries(chatId, userId, transcript = '') {
   const activated = await spindle.world_books.getActivated(chatId, userId);
   const normalizedTranscript = transcript.toLowerCase();
+  const titleById = new Map((activated || []).map((item) => [item.id, item.comment || 'Untitled entry']));
   const bookIds = [...new Set((activated || []).map((item) => item.bookId).filter(Boolean))];
   const books = await Promise.all(bookIds.map(async (id) => {
     try { return [id, await spindle.world_books.get(id)]; }
@@ -149,6 +176,8 @@ async function collectLoreEntries(chatId, userId, transcript = '') {
       delay: Number(full?.delay) || 0, delayUntilRecursion: Boolean(full?.delay_until_recursion), cooldown: Number(full?.cooldown) || 0,
       vectorized: Boolean(full?.vectorized), position: Number.isFinite(Number(full?.position)) ? Number(full.position) : '', depth: Number.isFinite(Number(full?.depth)) ? Number(full.depth) : '', role: full?.role || '', priority: Number(full?.priority) || 0,
       textEvidence: [...new Set([...(item.keys || full?.key || []), ...(full?.keysecondary || [])])].filter((key) => key && normalizedTranscript.includes(String(key).toLowerCase())).slice(0, 20),
+      trigger: describeLoreTrigger(item, titleById),
+      firstTriggeredForBook: typeof item.firstTriggeredForBook === 'boolean' ? item.firstTriggeredForBook : null,
     };
   }));
 }
@@ -161,6 +190,21 @@ async function getLoreSnapshot(chatId, userId, messages) {
   }
   const transcript = list.slice(-40).map((message) => String(message?.content ?? message?.mes ?? '')).join('\n').slice(-120000);
   const entries = await collectLoreEntries(chatId, userId, transcript);
+  const indexById = new Map(list.map((message, i) => [String(message?.id ?? ''), i]));
+  const referencedMessageIds = new Set(entries.map((entry) => entry.trigger?.messageId).filter(Boolean));
+  const messagesById = {};
+  for (const id of referencedMessageIds) {
+    const idx = indexById.get(String(id));
+    const message = idx !== undefined ? list[idx] : null;
+    messagesById[id] = {
+      order: idx !== undefined ? idx + 1 : null,
+      time: message?.send_date || message?.created_at || message?.date || null,
+      isUser: Boolean(message?.is_user || message?.role === 'user'),
+      name: message?.name || (message?.is_user || message?.role === 'user' ? 'You' : ''),
+      preview: String(message?.content ?? message?.mes ?? '').replace(/\s+/g, ' ').trim().slice(0, 140),
+      found: idx !== undefined,
+    };
+  }
   let generation = null;
   if (latest?.id && spindle.generate?.getBreakdown) {
     try {
@@ -183,7 +227,7 @@ async function getLoreSnapshot(chatId, userId, messages) {
   }
   return {
     messageId: latest?.id ?? null, swipeId: latest?.swipe_id ?? null,
-    at: Date.now(), entries, generation,
+    at: Date.now(), entries, generation, messagesById,
   };
 }
 
