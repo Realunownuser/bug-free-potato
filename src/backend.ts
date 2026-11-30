@@ -169,7 +169,12 @@ async function collectLoreEntries(chatId, userId, transcript = '') {
       title: item.comment || full?.comment || 'Untitled entry',
       keys: item.keys || full?.key || [], source: item.source || 'keyword', score: item.score,
       book: bookNames.get(item.bookId) || 'World book', bookSource: item.bookSource || '',
-      secondary: full?.keysecondary || [], content: full?.content || '',
+      // `full` comes from spindle.world_books.entries.get(), which only resolves entries backed by a
+      // persisted world-book row. Entries materialized at runtime from a character card's *embedded*
+      // lorebook (bookSource === 'character' with no stored row) have no such row, so `full` stays
+      // null for them -- detailsAvailable tells the UI not to present the booleans below as known-false.
+      detailsAvailable: Boolean(full),
+      secondary: full?.keysecondary || [], content: full?.content || '', contentSource: full?.content ? 'book' : null,
       constant: Boolean(full?.constant), sticky: Number(full?.sticky) || 0,
       selective: Boolean(full?.selective), selectiveLogic: Number(full?.selective_logic) || 0,
       useProbability: Boolean(full?.use_probability), probability: full?.use_probability ? Number(full?.probability) : null,
@@ -211,17 +216,32 @@ async function getLoreSnapshot(chatId, userId, messages) {
       const breakdown = await spindle.generate.getBreakdown(latest.id, userId);
       const blocks = (breakdown?.entries || []).filter((item) => item.type === 'world_info');
       if (breakdown) {
+        // Block names are formatted by the host as "<position label>: <entry label>" (e.g. "World Info
+        // After (auto): HTML Toggle"), and <entry label> is the entry's comment (falling back to its
+        // keys) -- the same field we already have as `entry.title`. Match on that suffix so we can (a)
+        // confirm an entry actually made it into the sent prompt and (b) recover its resolved text for
+        // entries whose definition isn't reachable via world_books.entries.get (see detailsAvailable).
+        const claimed = new Set();
+        for (const entry of entries) {
+          const title = String(entry.title || '').trim();
+          const match = title && blocks.find((block, index) => !claimed.has(index) && String(block.name || '').trim().endsWith(`: ${title}`));
+          if (match) {
+            claimed.add(blocks.indexOf(match));
+            entry.usedInGeneration = true;
+            if (!entry.content && match.content) { entry.content = match.content; entry.contentSource = 'generation_breakdown'; }
+          } else {
+            entry.usedInGeneration = false;
+          }
+        }
+        const unmatchedBlocks = blocks.filter((_block, index) => !claimed.has(index));
         generation = {
           available: true,
           provider: breakdown.provider || '', model: breakdown.model || '',
           totalTokens: breakdown.totalTokens ?? null,
-          worldInfoBlocks: blocks.map((item) => ({ name: item.name || 'World info', role: item.role || '', content: item.content || '' })),
+          blockCount: blocks.length,
+          unmatchedBlocks: unmatchedBlocks.map((item) => ({ name: item.name || 'World info', role: item.role || '', content: item.content || '' })),
           stats: breakdown.worldInfoStats || breakdown.activationStats || null,
         };
-        for (const entry of entries) {
-          const text = String(entry.content || '').trim();
-          entry.usedInGeneration = Boolean(text && blocks.some((block) => String(block.content || '').includes(text)));
-        }
       }
     } catch (error) { spindle.log.warn('RPG HUD: saved generation breakdown unavailable', error); }
   }
