@@ -13,6 +13,30 @@ export const TABS = [
 export const SKINS = [['classic', 'Classic panel'], ['system', 'System window'], ['fog', 'Gray Fog']];
 export const normalizeSkin = (value) => (['classic', 'system', 'fog'].includes(value) ? value : 'classic');
 
+// ---- Gray Fog decoration: a handful of small inline SVGs standing in for the
+// original's hand-traced corner flourishes, star scatter and woven sigil. Kept
+// much simpler than the original's procedural weave, but same visual idea:
+// a faint 8-point star/ring watermark behind the title, a scatter of tiny
+// stars in the background, and pewter corner brackets on the frame.
+const svgUrl = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+
+const fogCorner = (t) => svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30" fill="none" stroke="#d3d5de" stroke-linecap="round"><g transform="${t}"><path d="M3 22 V3 H22" stroke-opacity=".55" stroke-width="1"/><path d="M7 15 V7 H15" stroke-opacity=".45" stroke-width=".9"/><path d="M7 7 L11 11" stroke-opacity=".6" stroke-width=".9"/><path d="M3 3 L6 6" stroke-opacity=".6" stroke-width=".9"/><path d="M11 11 l2.2 -2.2 l2.2 2.2 l-2.2 2.2 Z" fill="#d3d5de" fill-opacity=".55" stroke-opacity=".7" stroke-width=".7" transform="translate(-1 1)"/><path d="M3 22 q0 4 3 5" stroke-opacity=".45" stroke-width=".9"/><path d="M22 3 q4 0 5 3" stroke-opacity=".45" stroke-width=".9"/></g></svg>`);
+export const FOG_CORNER_TL = fogCorner('');
+export const FOG_CORNER_TR = fogCorner('translate(30 0) scale(-1 1)');
+export const FOG_CORNER_BL = fogCorner('translate(0 30) scale(1 -1)');
+export const FOG_CORNER_BR = fogCorner('translate(30 30) scale(-1 -1)');
+
+const fogStarDot = (x, y, r, o) => `<path d="M${x} ${y - r} L${x + r * .22} ${y - r * .22} L${x + r} ${y} L${x + r * .22} ${y + r * .22} L${x} ${y + r} L${x - r * .22} ${y + r * .22} L${x - r} ${y} L${x - r * .22} ${y - r * .22} Z" fill="#fff" fill-opacity="${o}"/>`;
+export const FOG_STARS_BG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 600" preserveAspectRatio="none">${fogStarDot(38, 70, 5, .55)}${fogStarDot(262, 46, 4, .5)}${fogStarDot(214, 132, 3, .45)}${fogStarDot(70, 188, 2.5, .35)}${fogStarDot(280, 250, 3.5, .35)}${fogStarDot(22, 330, 3, .3)}${fogStarDot(246, 420, 2.5, .3)}${fogStarDot(120, 22, 2.5, .4)}<circle cx="160" cy="92" r="1" fill="#fff" fill-opacity=".5"/><circle cx="96" cy="120" r=".8" fill="#fff" fill-opacity=".4"/><circle cx="232" cy="208" r=".9" fill="#fff" fill-opacity=".35"/><circle cx="48" cy="262" r=".8" fill="#fff" fill-opacity=".3"/></svg>`);
+
+// a simple 8-point star inside a ring, standing in for the original's full woven sigil
+export const FOG_SIGIL_BG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none" stroke="#e6e8ef" stroke-width="2" stroke-linejoin="round" opacity=".27"><circle cx="100" cy="100" r="58"/><path d="M100 18 L112 82 L176 100 L112 118 L100 182 L88 118 L24 100 L88 82 Z"/></svg>`);
+
+/** Gray Fog's four-pointed star, used for the minimized orb and the status mark. */
+export function fogStarGlyph(fill) {
+  return `<path d="M12 2.5 L13.6 10.4 L21.5 12 L13.6 13.6 L12 21.5 L10.4 13.6 L2.5 12 L10.4 10.4 Z" fill="${fill}"/><circle cx="12" cy="12" r="6.3" fill="none" stroke="${fill}" stroke-width="1" opacity=".5"/>`;
+}
+
 export const PANEL_CSS = `
 .rpg-hud { --hud-accent:#C0A040; --hud-bg:rgba(10,10,15,.95); --hud-border:#C0A040; --hud-text:#E0E0E0; --hud-muted:#aaa; --hud-line:#333; --hud-hp:#d32f2f; --hud-mp:#1976d2; --hud-btn:#333; --hud-btn-border:#777;
   position:relative; box-sizing:border-box; width:100%; color:var(--hud-text); background:var(--hud-bg); border:2px solid var(--hud-border); padding:10px 10px 46px; font:.9em/1.4 'Courier New',Courier,monospace; box-shadow:0 0 10px #000; overflow:hidden; text-align:left; }
@@ -126,27 +150,57 @@ export const PANEL_CSS = `
 .rpg-hud[data-skin=system] .hud-stats .row3, .rpg-hud[data-skin=system] .hud-stats .row2 { text-align:left; }
 .rpg-hud[data-skin=system] .hud-stats .k { letter-spacing:.08em; color:#8fb6d8; }
 
-/* ---------- Gray Fog ---------- */
+/* ---------- Gray Fog ----------
+   The original keeps this skin's panel square (no rounded box corners) and
+   carries its "ornate" feel through decoration instead: hand-traced corner
+   brackets, a faint woven sigil and star scatter behind the title, and a
+   serif/blackletter type pairing (Cinzel for plates and labels, Grenze
+   Gotisch for the character name) rather than a generic serif. The rounded
+   box shape used here before didn't exist in the source extension. */
 .rpg-hud[data-skin=fog] { --hud-accent:#cfd2dc; --hud-border:rgba(205,208,218,.5); --hud-text:#e7e6ec; --hud-muted:#a4a2b0; --hud-line:rgba(205,208,218,.2); --hud-btn:#25242b; --hud-btn-border:#777580; --hud-mp:#8a7fc0; --sg:rgba(200,205,225,.28);
-  --hud-bg:radial-gradient(55% 30% at 50% 10%, rgba(214,218,232,.17), transparent 72%), radial-gradient(75% 35% at 12% 88%, rgba(150,150,166,.13), transparent 70%), radial-gradient(60% 40% at 92% 58%, rgba(112,92,152,.14), transparent 70%), linear-gradient(180deg,#2c2e35 0%,#1f2026 42%,#141418 100%);
-  border-width:1px; border-radius:3px 14px 3px 14px; font-family:Georgia,'Times New Roman',serif; box-shadow:0 0 0 1px rgba(0,0,0,.6), 0 4px 22px rgba(0,0,0,.55), 0 0 12px var(--sg), inset 0 0 0 4px rgba(20,20,25,.85), inset 0 0 0 5px rgba(205,208,218,.3), inset 0 0 40px rgba(0,0,0,.35); }
-.rpg-hud[data-skin=fog] .hud-tab { text-transform:uppercase; letter-spacing:.08em; font-size:.72em; font-weight:400; color:#a4a2b0; }
+  --hud-bg:${FOG_STARS_BG} 0 0 / 100% 600px no-repeat, radial-gradient(55% 30% at 50% 10%, rgba(214,218,232,.17), transparent 72%), radial-gradient(75% 35% at 12% 88%, rgba(150,150,166,.13), transparent 70%), radial-gradient(60% 40% at 92% 58%, rgba(112,92,152,.14), transparent 70%), linear-gradient(180deg,#2c2e35 0%,#1f2026 42%,#141418 100%);
+  border-width:1px; border-radius:0; font-family:'EB Garamond','Cormorant Garamond',Georgia,'Times New Roman',serif; box-shadow:0 0 0 1px rgba(0,0,0,.6), 0 4px 22px rgba(0,0,0,.55), 0 0 12px var(--sg), inset 0 0 0 4px rgba(20,20,25,.85), inset 0 0 0 5px rgba(205,208,218,.3), inset 0 0 40px rgba(0,0,0,.35);
+  position:relative; }
+.rpg-hud[data-skin=fog]::before, .rpg-hud[data-skin=fog]::after { content:""; position:absolute; top:3px; bottom:3px; left:3px; right:3px; pointer-events:none; background-repeat:no-repeat; background-size:26px 26px; z-index:1; }
+.rpg-hud[data-skin=fog]::before { background-image:${FOG_CORNER_TL},${FOG_CORNER_TR}; background-position:left top, right top; }
+.rpg-hud[data-skin=fog]::after { background-image:${FOG_CORNER_BL},${FOG_CORNER_BR}; background-position:left bottom, right bottom; }
+.rpg-hud[data-skin=fog] .hud-tab { text-transform:uppercase; letter-spacing:.08em; font-size:.72em; font-weight:400; color:#a4a2b0; font-family:Cinzel,serif; }
 .rpg-hud[data-skin=fog] .hud-tab.on { background:rgba(205,208,218,.16); color:#f6f5f8; border-bottom:1px solid var(--hud-accent); font-weight:400; }
-.rpg-hud[data-skin=fog] .hud-body { background:rgba(18,18,23,.55); border-color:rgba(205,208,218,.2); }
-.rpg-hud[data-skin=fog] .hud-info, .rpg-hud[data-skin=fog] .hud-stats { background:rgba(34,34,42,.6); border:1px solid rgba(205,208,218,.2); border-radius:2px 8px 2px 8px; }
-.rpg-hud[data-skin=fog] .hud-bar { background:#36343b; border-radius:2px; }
+.rpg-hud[data-skin=fog] .hud-body { background:rgba(18,18,23,.55); border-color:rgba(205,208,218,.2); border-radius:0; }
+.rpg-hud[data-skin=fog] .hud-info, .rpg-hud[data-skin=fog] .hud-stats { background:rgba(34,34,42,.6); border:1px solid rgba(205,208,218,.2); border-radius:0; }
+.rpg-hud[data-skin=fog] .hud-bar { background:#36343b; border-radius:1px; }
 .rpg-hud[data-skin=fog] .hud-bar i { background:linear-gradient(90deg,#8b3a42,#d0767c); }
 .rpg-hud[data-skin=fog] .hud-bar.mp i { background:linear-gradient(90deg,#5d5890,#a79fd6); }
-.rpg-hud[data-skin=fog] section { border-color:rgba(205,208,218,.2); border-radius:2px 10px 2px 10px; }
-.rpg-hud[data-skin=fog] button { border-radius:2px 8px 2px 8px; }
-.rpg-hud[data-skin=fog] h2, .rpg-hud[data-skin=fog] h3 { font-weight:400; letter-spacing:.06em; text-transform:uppercase; }
+.rpg-hud[data-skin=fog] section { border-color:rgba(205,208,218,.2); border-radius:0; }
+.rpg-hud[data-skin=fog] button { border-radius:0; }
+.rpg-hud[data-skin=fog] h2, .rpg-hud[data-skin=fog] h3 { font-weight:400; letter-spacing:.06em; text-transform:uppercase; font-family:Cinzel,serif; }
 .rpg-hud[data-skin=fog] .hud-foes { border-color:rgba(208,118,124,.5); }
+.rpg-hud[data-skin=fog] .sys-plate { font-family:Cinzel,serif; font-weight:600; letter-spacing:.3em; border-radius:0; }
+.rpg-hud[data-skin=fog] .sys-plate::before, .rpg-hud[data-skin=fog] .sys-plate::after { content:"✦"; font-size:.6em; opacity:.75; letter-spacing:0; vertical-align:.15em; }
+.rpg-hud[data-skin=fog] .sys-plate::before { margin-right:.6em; }
+.rpg-hud[data-skin=fog] .sys-plate::after { margin-left:.3em; }
+.rpg-hud[data-skin=fog] .sys-kind { font-family:Cinzel,serif; letter-spacing:.2em; }
+.rpg-hud[data-skin=fog] .sys-hero { position:relative; }
+.rpg-hud[data-skin=fog] .sys-hero::before { content:""; position:absolute; inset:-6px -20px auto; top:-10px; height:90px; background:${FOG_SIGIL_BG} center/contain no-repeat; opacity:.35; pointer-events:none; z-index:-1; }
+.rpg-hud[data-skin=fog] .sys-big { font-family:'Grenze Gotisch','UnifrakturMaguntia',Cinzel,serif; font-weight:500; letter-spacing:.03em; text-shadow:0 0 6px rgba(0,0,0,.9), 0 0 14px rgba(0,0,0,.6), 0 0 12px var(--sg); }
+.rpg-hud[data-skin=fog] .sys-rule { background:linear-gradient(90deg,transparent,var(--hud-accent) 30%,var(--hud-accent) 70%,transparent); opacity:.45; }
+.rpg-hud[data-skin=fog] .sys-info .k, .rpg-hud[data-skin=fog] .sys-sec { font-family:Cinzel,serif; }
 
-/* ---------- minimized orb ---------- */
-.hud-orb { width:44px; height:44px; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.82); border:2px solid #C0A040; border-radius:50%; box-shadow:0 0 10px #000; cursor:pointer; user-select:none; }
-.hud-orb[data-skin=system] { border:1px solid #8fd0ff; border-radius:4px; background:rgba(5,12,24,.92); box-shadow:0 0 10px rgba(90,180,255,.55), inset 0 0 8px rgba(90,180,255,.25); }
-.hud-orb[data-skin=fog] { border:1px solid #c9ccd6; background:radial-gradient(circle at 35% 28%,#4a4c56,#1b1b21 70%); box-shadow:0 0 12px rgba(200,205,225,.35); }
+/* ---------- minimized ----------
+   The original never shrinks to a plain circle for Classic/System -- it
+   collapses to a narrow edge-docked tab (a rounded gold pill for Classic,
+   a flat glowing rectangle for System). Only Gray Fog becomes a round
+   orb, and its orb carries a slowly turning four-pointed star tinted by
+   the current status colour, not a plain dot. */
+.hud-orb { display:flex; align-items:center; justify-content:center; box-sizing:border-box; cursor:pointer; user-select:none; }
+.hud-orb[data-skin=classic] { width:30px; height:56px; background:rgba(0,0,0,.82); border:2px solid #C0A040; border-radius:16px; box-shadow:0 0 10px #000; }
+.hud-orb[data-skin=system] { width:26px; height:56px; background:rgba(5,12,24,.92); border:1px solid #8fd0ff; border-radius:0; box-shadow:0 0 10px rgba(90,180,255,.55), inset 0 0 8px rgba(90,180,255,.25); }
+.hud-orb[data-skin=fog] { width:44px; height:44px; border-radius:50%; border:1px solid rgba(214,217,226,.75); background:radial-gradient(circle at 35% 28%,#4a4c56,#1b1b21 70%); box-shadow:0 0 0 3px rgba(18,18,23,.85), 0 0 0 4px rgba(214,217,226,.3), 0 2px 12px rgba(0,0,0,.6), 0 0 14px rgba(200,205,225,.25); transition:transform .15s; }
+.hud-orb[data-skin=fog]:hover { transform:scale(1.06); }
 .hud-orb .hud-dot { width:14px; height:14px; }
+.hud-orb .fog-star-svg { width:26px; height:26px; overflow:visible; animation:hudFogSpin 14s linear infinite; }
+@keyframes hudFogSpin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .hud-orb .fog-star-svg { animation:none; } }
 `;
 
 export function pct(curr, max) {

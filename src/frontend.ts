@@ -2,7 +2,33 @@ import { advanceWorldTime, buildPipeString, defaultRpgState, normalizeBondName, 
 import { setupNotes } from './notes.js';
 import { setupLore } from './lore.js';
 import { setupLog } from './log.js';
-import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct } from './panel';
+import { PANEL_CSS, SKINS, normalizeSkin, headHtml, topHtml, tabStrip, itemList, miniUnits, hostiles, pct, fogStarGlyph } from './panel';
+
+/** The minimized widget's size, per skin: a narrow edge-tab shape for Classic/System
+ * (matching the original's docked tab), a round orb only for Gray Fog (matching
+ * its distinct turning-star orb). */
+function minimizedSize(skin) {
+  if (skin === 'system') return { w: 26, h: 56 };
+  if (skin === 'fog') return { w: 44, h: 44 };
+  return { w: 30, h: 56 };
+}
+
+/** Gray Fog's Cinzel/Grenze Gotisch pairing needs a webfont; load it the same way the
+ * original did -- a <link> appended to <head> the first time Fog is actually selected,
+ * rather than an unconditional @import in the injected stylesheet (which some hosts'
+ * CSP blocks inside a dynamically-added <style> tag, and which would fetch the fonts
+ * even for people who never use this skin). */
+let fogWebfontLoaded = false;
+function ensureFogWebfont() {
+  if (fogWebfontLoaded || typeof document === 'undefined') return;
+  fogWebfontLoaded = true;
+  try {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=EB+Garamond:wght@400;500;600&family=Grenze+Gotisch:wght@500;600&display=swap';
+    document.head.appendChild(link);
+  } catch { /* no network access in this host; the font-family fallbacks still apply */ }
+}
 
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -505,10 +531,13 @@ export function setup(ctx) {
   function render() {
     const skin = normalizeSkin(theme);
     root.dataset.skin = skin;
+    if (skin === 'fog') ensureFogWebfont();
     if (layout.minimized) {
       root.className = 'hud-orb';
       const color = !state ? '#888' : diagnostics.length ? '#ffb300' : '#69f0ae';
-      root.innerHTML = `<span class="hud-dot" style="background:${color}" title="Open the RPG HUD"></span>`;
+      root.innerHTML = skin === 'fog'
+        ? `<svg class="fog-star-svg" viewBox="0 0 24 24" aria-hidden="true" title="Open the RPG HUD">${fogStarGlyph(color)}</svg>`
+        : `<span class="hud-dot" style="background:${color}" title="Open the RPG HUD"></span>`;
       root.onclick = () => { layout.minimized = false; saveLayout(); render(); };
       fit();
       return;
@@ -535,8 +564,9 @@ export function setup(ctx) {
   let lastSize = '';
   function fit() {
     if (!widget) return;
-    const w = layout.minimized ? 44 : layout.w;
-    const h = layout.minimized ? 44 : Math.min(Math.ceil(root.scrollHeight) + 4, Math.max(220, window.innerHeight - 16));
+    const minSize = layout.minimized ? minimizedSize(normalizeSkin(theme)) : null;
+    const w = minSize ? minSize.w : layout.w;
+    const h = minSize ? minSize.h : Math.min(Math.ceil(root.scrollHeight) + 4, Math.max(220, window.innerHeight - 16));
     const key = `${w}x${h}`;
     if (key === lastSize) return;
     lastSize = key;
