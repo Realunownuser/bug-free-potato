@@ -3,6 +3,7 @@ import { buildPipeString, describeLatestMessage, diagnoseRpgBlock, diffWatchedLi
 let settings = { autoInject: false, theme: 'classic', compact: false, showFloatWidget: false };
 let settingsReady = Promise.resolve();
 let bondBlocks = {};
+let settingsLoadedForUser = null;
 let initialized = false;
 const OOC_PREFIX = '(OOC: The user manually edited the state: ';
 const OOC_SUFFIX = '. Treat these as canon. Do not reply to or mention this note, and do not copy it into your next <rpg_state>.)';
@@ -115,8 +116,11 @@ async function scrubChatHistory(chatId, bonds = [], timers = []) {
   return changed;
 }
 
-async function activeChatId() {
-  try { return (await spindle.chats.getActive())?.id ?? null; }
+async function activeChatId(userId) {
+  // spindle.chats.getActive() needs an explicit userId on operator-scoped installs
+  // (it throws "userId is required for operator-scoped extensions" without one) --
+  // always pass through whatever userId accompanied the triggering frontend message.
+  try { return (await spindle.chats.getActive(userId))?.id ?? null; }
   catch (error) { spindle.log.warn('RPG HUD: could not read the active chat', error); return null; }
 }
 
@@ -288,7 +292,7 @@ async function scanChat(chatId) {
 async function refreshAndSend(chatId, userId) {
   try {
     await settingsReady;
-    const result = await scanChat(chatId || await activeChatId());
+    const result = await scanChat(chatId || await activeChatId(userId));
     spindle.sendToFrontend({ type: 'state', ...(result || { chatId: null, state: null, found: false, messageId: null }) }, userId);
     spindle.sendToFrontend({ type: 'settings', settings, blockedBonds: bondBlocks[result?.chatId] || [] }, userId);
   } catch (error) {
@@ -297,6 +301,10 @@ async function refreshAndSend(chatId, userId) {
   }
 }
 
+// No userId is available yet at module setup, so this works as-is for user-scoped
+// installs (the host resolves the owner on its own) but can't reach per-user storage
+// on an operator-scoped install -- ensureUserSettingsLoaded() below covers that once
+// a real userId shows up on the first frontend message.
 export function setup() {
   if (initialized) return;
   initialized = true;
@@ -308,13 +316,29 @@ export function setup() {
     bondBlocks = blocks && typeof blocks === 'object' ? blocks : {};
   }).catch((error) => spindle.log.warn('RPG HUD: settings could not be loaded', error));
 
+  async function ensureUserSettingsLoaded(userId) {
+    if (!userId || settingsLoadedForUser === userId) return;
+    settingsLoadedForUser = userId;
+    try {
+      const [saved, blocks] = await Promise.all([
+        spindle.userStorage.getJson('settings.json', { fallback: null, userId }),
+        spindle.userStorage.getJson('bond-blocks.json', { fallback: null, userId }),
+      ]);
+      if (saved) settings = { ...settings, ...saved };
+      if (blocks && typeof blocks === 'object') bondBlocks = blocks;
+    } catch (error) {
+      spindle.log.warn('RPG HUD: per-user settings could not be loaded', error);
+    }
+  }
+
   spindle.onFrontendMessage(async (payload, userId) => {
     if (!payload || typeof payload !== 'object') return;
     await settingsReady;
+    await ensureUserSettingsLoaded(userId);
     if (payload.type === 'scan') await refreshAndSend(payload.chatId, userId);
     if (payload.type === 'remind_state') {
       try {
-        const chatId = payload.chatId || await activeChatId();
+        const chatId = payload.chatId || await activeChatId(userId);
         if (!chatId) throw new Error('Open a chat before updating its latest reply.');
         const block = String(payload.block || '').trim();
         const blocks = [...block.matchAll(/<rpg_state\b[^>]*>[\s\S]*?<\/rpg_state>/gi)];
@@ -340,7 +364,7 @@ export function setup() {
     }
     if (payload.type === 'save_block') {
       try {
-        const chatId = payload.chatId || await activeChatId();
+        const chatId = payload.chatId || await activeChatId(userId);
         if (!chatId) throw new Error('There is no active chat.');
         const block = String(payload.block ?? '').trim();
         const blocks = [...block.matchAll(/<rpg_state\b[^>]*>[\s\S]*?<\/rpg_state>/gi)];
@@ -392,7 +416,7 @@ export function setup() {
     }
     if (payload.type === 'unblock_bond') {
       try {
-        const chatId = payload.chatId || await activeChatId();
+        const chatId = payload.chatId || await activeChatId(userId);
         if (!chatId) throw new Error('Open a chat before managing its bond blocklist.');
         const key = normalizeBondName(payload.name);
         if (!key) throw new Error('Select a blocked bond to unblock.');
@@ -417,7 +441,7 @@ export function setup() {
     }
     if (payload.type === 'load_lore') {
       try {
-        const chatId = payload.chatId || await activeChatId();
+        const chatId = payload.chatId || await activeChatId(userId);
         if (!chatId) {
           spindle.sendToFrontend({ type: 'lore', chatId: null, record: null, requestId: payload.requestId }, userId);
           return;
@@ -433,7 +457,7 @@ export function setup() {
     }
     if (payload.type === 'refresh_lore' || payload.type === 'capture_lore') {
       try {
-        const chatId = payload.chatId || await activeChatId();
+        const chatId = payload.chatId || await activeChatId(userId);
         if (!chatId) throw new Error('Open a chat to inspect its active lore.');
         const messages = payload.type === 'capture_lore' ? await spindle.chat.getMessages(chatId, { light: true, includeExtra: false }) : undefined;
         const record = await getLoreSnapshot(chatId, userId, messages);
@@ -462,7 +486,7 @@ export function setup() {
     }
     if (payload.type === 'fix_weekday') {
       try {
-        const chatId = payload.chatId || await activeChatId();
+        const chatId = payload.chatId || await activeChatId(userId);
         const messages = chatId ? await spindle.chat.getMessages(chatId, { light: true, includeExtra: false }) : [];
         const latest = latestRpgBlock(messages);
         if (!latest?.message?.id || latest.message.id !== payload.messageId) throw new Error('The RPG message changed. Refresh the HUD and try again.');
@@ -487,7 +511,7 @@ export function setup() {
     }
     if (payload.type === 'restore_description') {
       try {
-        const chatId = payload.chatId || await activeChatId();
+        const chatId = payload.chatId || await activeChatId(userId);
         const messages = chatId ? await spindle.chat.getMessages(chatId, { light: true, includeExtra: false }) : [];
         const latest = latestRpgBlock(messages);
         if (!latest?.message?.id || latest.message.id !== payload.messageId) throw new Error('The RPG message changed. Refresh the HUD and try again.');
@@ -507,7 +531,7 @@ export function setup() {
     }
     if (payload.type === 'restore_previous_turn') {
       try {
-        const chatId = payload.chatId || await activeChatId();
+        const chatId = payload.chatId || await activeChatId(userId);
         if (!chatId) throw new Error('Open a chat before restoring RPG history.');
         const messages = await spindle.chat.getMessages(chatId, { light: true, includeExtra: false });
         const latest = latestRpgBlock(messages);
@@ -558,7 +582,10 @@ export function setup() {
     }
   }, 100);
 
-  void activeChatId().then((chatId) => refreshAndSend(chatId));
+  // No userId is available here (setup() runs once at module load, outside any
+  // frontend message), and activeChatId() needs one on operator-scoped installs --
+  // so don't bother pre-scanning here. The frontend sends its own 'scan' message
+  // with a real userId as soon as it mounts, which covers this.
 }
 
 // Spindle backend entry modules are evaluated directly; registration happens
