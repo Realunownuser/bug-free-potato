@@ -1,4 +1,4 @@
-import { buildPipeString, diagnoseRpgBlock, diffWatchedLists, formatTimers, latestRpgBlock, mergeHistoryState, normalizeBondName, parseBondLedger, parseRpgState, parseTimers, timerKey, weekdayMismatch } from './state.js';
+import { buildPipeString, describeLatestMessage, diagnoseRpgBlock, diffWatchedLists, formatTimers, latestRpgBlock, mergeHistoryState, normalizeBondName, parseBondLedger, parseRpgState, parseTimers, timerKey, weekdayMismatch } from './state.js';
 
 let settings = { autoInject: false, theme: 'classic', compact: false, showFloatWidget: false };
 let settingsReady = Promise.resolve();
@@ -277,7 +277,12 @@ async function scanChat(chatId) {
   const state = found ? mergeHistoryState(parseRpgState(found.block), messages, found.index, bondBlocks[chatId] || []) : null;
   const prior = found ? latestRpgBlock(messages.slice(0, found.index)) : null;
   const changes = prior ? diffWatchedLists(parseRpgState(prior.block), parseRpgState(found.block)) : [];
-  return { chatId, state, found: Boolean(found), messageId: found?.message?.id ?? null, rawBlock: found?.block ?? null, diagnostics: found ? diagnoseRpgBlock(found.block) : [], changes, history: buildTurnHistory(messages), changeKey: found ? (found.message?.id ?? `${found.index}:${found.block.length}`) : null };
+  return {
+    chatId, state, found: Boolean(found), messageId: found?.message?.id ?? null, rawBlock: found?.block ?? null,
+    truncated: Boolean(found?.truncated), diagnostics: found ? diagnoseRpgBlock(found.block) : [], changes,
+    history: buildTurnHistory(messages), changeKey: found ? (found.message?.id ?? `${found.index}:${found.block.length}`) : null,
+    messageCount: messages?.length ?? 0, scanDebug: found ? null : describeLatestMessage(messages),
+  };
 }
 
 async function refreshAndSend(chatId, userId) {

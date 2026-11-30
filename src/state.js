@@ -2,6 +2,8 @@ const PIPE_FIELD = /\|([^|:]+):\s*([^|]*?)(?=\||$)/g;
 const RPG_BLOCK = /<rpg_state\b[^>]*>([\s\S]*?)<\/rpg_state>/i;
 const TIMER_KINDS = ['CD', 'BUFF', 'DEBUFF', 'EVENT', 'DOOM'];
 
+const stripFences = (text) => text.replace(/```[a-z]*\n?/gi, '').replace(/```/g, '').trim();
+
 export function latestRpgBlock(messages) {
   if (!Array.isArray(messages)) return null;
   for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -9,7 +11,37 @@ export function latestRpgBlock(messages) {
     if (!message || message.role === 'user' || message.is_user) continue;
     const content = String(message.content ?? message.mes ?? '');
     const match = content.match(RPG_BLOCK);
-    if (match) return { block: match[1].replace(/```[a-z]*\n?/gi, '').replace(/```/g, '').trim(), message, index: i };
+    if (match) return { block: stripFences(match[1]), message, index: i, truncated: false };
+    // The closing tag can be missing if generation was cut off mid-block (hit a token
+    // limit, was interrupted, etc). Fall back to "everything after the opening tag" so a
+    // truncated block is still read, rather than silently treated as no block at all.
+    if (!/<\/rpg_state>/i.test(content)) {
+      const openMatch = content.match(/<rpg_state\b[^>]*>([\s\S]*)$/i);
+      if (openMatch) return { block: stripFences(openMatch[1]), message, index: i, truncated: true };
+    }
+  }
+  return null;
+}
+
+/**
+ * Diagnostic fallback for when no RPG block was found at all: describes the latest
+ * non-user message so a "not found" result can say why, instead of just "not found".
+ */
+export function describeLatestMessage(messages) {
+  if (!Array.isArray(messages) || !messages.length) return null;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i];
+    if (!message || message.role === 'user' || message.is_user) continue;
+    const content = String(message.content ?? message.mes ?? '');
+    return {
+      messageId: message.id ?? null,
+      index: i,
+      length: content.length,
+      mentionsTag: /rpg_state/i.test(content),
+      hasOpenTag: /<rpg_state\b/i.test(content),
+      hasCloseTag: /<\/rpg_state>/i.test(content),
+      tail: content.slice(-220),
+    };
   }
   return null;
 }

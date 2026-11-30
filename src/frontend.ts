@@ -158,6 +158,8 @@ export function setup(ctx) {
   let rawBlock = null;
   let diagnostics = [];
   let error = '';
+  let scanDebug = null;
+  let truncatedBlock = false;
   let autoInject = false;
   let theme = 'classic';
   let compact = false;
@@ -455,13 +457,33 @@ export function setup(ctx) {
     const weekdayWarning = weekdayIssue ? `<section><strong>Check the weekday</strong><p class="muted">The block says ${escapeHtml(weekdayIssue.written)}, but ${escapeHtml(weekdayIssue.month)} ${escapeHtml(weekdayIssue.day)}, ${escapeHtml(weekdayIssue.year)} falls on ${escapeHtml(weekdayIssue.correct)} in the calendar.</p><button type="button" data-fix-weekday ${weekdayPending ? 'disabled' : ''}>${weekdayPending ? 'Correcting…' : `Correct to ${escapeHtml(weekdayIssue.correct)}`}</button></section>` : '';
     const diagnosticsHtml = diagnostics.length ? `<section><h3>Pipe diagnostics (${diagnostics.length})</h3><ul>${diagnostics.map((item) => `<li><strong>Line ${item.line}, character ${item.char + 1}</strong>: ${escapeHtml(item.message)}<pre style="overflow:auto;padding:7px;background:#111"><code>${escapeHtml(item.snippet)}\n${' '.repeat(Math.min(160, item.char))}^</code></pre></li>`).join('')}</ul><button type="button" data-open-diagnostics>Open raw editor</button></section>` : '';
     const confirm = confirmAction === 'remind' ? `<section><h3>Update the latest assistant reply?</h3><p>This replaces its RPG state block, or appends one if it has none.</p><div class="rpg-actions"><button type="button" data-confirm-remind ${savePending ? 'disabled' : ''}>Update reply</button><button type="button" data-cancel-state-action>Cancel</button></div></section>` : confirmAction === 'reset' ? `<section><h3>Reset RPG state?</h3><p>This replaces the latest RPG block with the default empty state.</p><div class="rpg-actions"><button type="button" data-confirm-reset ${savePending ? 'disabled' : ''}>Reset state</button><button type="button" data-cancel-state-action>Cancel</button></div></section>` : '';
-    return `${notice ? `<div class="hud-notice">${escapeHtml(notice)}</div>` : ''}${confirm}${diagnosticsHtml}${weekdayWarning}${listChangeHtml()}${historyCleanupHtml()}`;
+    const truncatedWarning = truncatedBlock ? `<section><strong>This block looks cut off</strong><p class="muted">No closing &lt;/rpg_state&gt; tag was found, so the reply may have hit a length limit mid-block. Showing what was there anyway — some fields near the end may be missing or incomplete.</p></section>` : '';
+    return `${notice ? `<div class="hud-notice">${escapeHtml(notice)}</div>` : ''}${confirm}${truncatedWarning}${diagnosticsHtml}${weekdayWarning}${listChangeHtml()}${historyCleanupHtml()}`;
+  }
+  function scanDebugHtml() {
+    if (!scanDebug) return '';
+    const rows = [
+      ['Chat scanned', scanDebug.chatId || '(none — no active chat found)'],
+      ['Messages in that chat', scanDebug.messageCount ?? '0'],
+    ];
+    if (scanDebug.messageId !== undefined) {
+      if (scanDebug.messageId === null) {
+        rows.push(['Latest assistant message', 'none found (every message in this chat is from the user, or the chat is empty)']);
+      } else {
+        rows.push(['Latest assistant message', `#${scanDebug.index} (id ${scanDebug.messageId}), ${scanDebug.length} characters`]);
+        rows.push(['Contains the text "rpg_state"', scanDebug.mentionsTag ? 'yes' : 'no']);
+        rows.push(['Has an opening <rpg_state> tag', scanDebug.hasOpenTag ? 'yes' : 'no']);
+        rows.push(['Has a closing </rpg_state> tag', scanDebug.hasCloseTag ? 'yes' : 'no']);
+      }
+    }
+    const tail = scanDebug.tail ? `<pre style="overflow:auto;padding:7px;background:#111;white-space:pre-wrap">${escapeHtml(scanDebug.tail)}</pre>` : '';
+    return `<details class="hud-adjust"><summary>Why wasn't it found? (scan details)</summary><table style="width:100%;font-size:.85em"><tbody>${rows.map(([k, v]) => `<tr><td class="muted" style="padding:2px 8px 2px 0;white-space:nowrap">${escapeHtml(k)}</td><td>${escapeHtml(String(v))}</td></tr>`).join('')}</tbody></table>${tail ? `<p class="muted" style="margin-bottom:2px">Last ~220 characters of that message:</p>${tail}` : ''}</details>`;
   }
   function panelHtml() {
     const skin = normalizeSkin(theme);
     if (!state) {
       return `<div class="hud-head" data-drag><div class="who"><span style="font-size:1.2em">⭐</span><b style="color:var(--hud-accent)">RPG HUD</b></div><div class="ctl"><button type="button" id="hud-min" title="Minimize">_</button></div></div>
-        ${notice ? `<div class="hud-notice">${escapeHtml(notice)}</div>` : ''}<div class="hud-body" style="height:${layout.bodyH}px">${settingsOpen ? settingsHtml() : `<p>${escapeHtml(error || 'No RPG state found in the latest assistant messages.')}</p><p class="muted">Ask the model to end each reply with an &lt;rpg_state&gt; block, then press ↻.</p>`}</div>${footerHtml()}`;
+        ${notice ? `<div class="hud-notice">${escapeHtml(notice)}</div>` : ''}<div class="hud-body" style="height:${layout.bodyH}px">${settingsOpen ? settingsHtml() : `<p>${escapeHtml(error || 'No RPG state found in the latest assistant messages.')}</p><p class="muted">Ask the model to end each reply with an &lt;rpg_state&gt; block, then press ↻.</p>${scanDebugHtml()}`}</div>${footerHtml()}`;
     }
     const vm = viewModel(skin);
     const notices = noticesHtml();
@@ -840,7 +862,7 @@ export function setup(ctx) {
   }
 
   const unsubBackend = ctx.onBackendMessage((payload) => {
-    if (payload?.type === 'state') { state = payload.state ? { ...payload.state, chatId: payload.chatId, messageId: payload.messageId } : null; rawBlock = payload.rawBlock || null; diagnostics = payload.diagnostics || []; listChanges = payload.changes || []; changeKey = payload.changeKey || null; error = payload.found ? '' : 'No RPG state block found in this chat.'; editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; pendingManualChanges = null; savePending = false; weekdayPending = false; restoringDescription = null; confirmAction = null; notice = ''; render(); }
+    if (payload?.type === 'state') { state = payload.state ? { ...payload.state, chatId: payload.chatId, messageId: payload.messageId } : null; rawBlock = payload.rawBlock || null; diagnostics = payload.diagnostics || []; listChanges = payload.changes || []; changeKey = payload.changeKey || null; truncatedBlock = Boolean(payload.truncated); scanDebug = payload.found ? null : { ...(payload.scanDebug || {}), chatId: payload.chatId, messageCount: payload.messageCount }; error = payload.found ? '' : 'No RPG state block found in this chat.'; editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; pendingManualChanges = null; savePending = false; weekdayPending = false; restoringDescription = null; confirmAction = null; notice = ''; render(); }
     if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
     if (payload?.type === 'saved') { editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; savePending = false; notice = 'State saved to the latest assistant message.'; render(); }
     if (payload?.type === 'history_cleanup_available') { pendingCleanup = { chatId: payload.chatId, bonds: payload.bonds || [], timers: payload.timers || [] }; confirmCleanup = false; cleanupPending = false; render(); }
