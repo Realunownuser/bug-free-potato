@@ -272,20 +272,38 @@ export function setup(ctx) {
     if (unsubscribe) saoDragUnsubs.push(unsubscribe);
     return { handle, el };
   }
+  // saoVitalsRoot/saoClockRoot live inside their OWN host-provided float-widget roots,
+  // separate from the main panel's root entirely -- so neither the fontScale font-size
+  // nor any CSS cascading from the main panel ever reaches them, and their box size is
+  // whatever literal width/height we hand the host, with no viewport awareness at all.
+  // Both need their own scale + clamp applied directly, same inputs as the main panel.
+  function saoPieceSize(baseW, baseH) {
+    const vw = Math.max(200, viewportW());
+    const w = Math.max(70, Math.min(Math.round(baseW * fontScale), vw - 20));
+    const h = Math.max(50, Math.round(baseH * fontScale));
+    return [w, h];
+  }
   function syncSaoWidgets() {
     if (normalizeSkin(theme) !== 'sao') { if (saoVitalsWidget || saoClockWidget) destroySaoWidgets(); return; }
-    if (!saoVitalsWidget) { try { ({ handle: saoVitalsWidget, el: saoVitalsRoot } = saoPieceWidget('vitals', 220, 280)); } catch { /* host may not support extra float widgets */ } }
-    if (!saoClockWidget) { try { ({ handle: saoClockWidget, el: saoClockRoot } = saoPieceWidget('clock', 116, 108)); } catch { /* ignore */ } }
+    if (!saoVitalsWidget) { try { ({ handle: saoVitalsWidget, el: saoVitalsRoot } = saoPieceWidget('vitals', ...saoPieceSize(220, 280))); } catch { /* host may not support extra float widgets */ } }
+    if (!saoClockWidget) { try { ({ handle: saoClockWidget, el: saoClockRoot } = saoPieceWidget('clock', ...saoPieceSize(116, 108))); } catch { /* ignore */ } }
   }
   function renderSaoSatellites() {
     if (normalizeSkin(theme) !== 'sao' || !state) return;
     const font = saoFontStack(saoFont, saoCustomFont);
     const vm = viewModel('sao');
-    if (saoVitalsRoot) { saoVitalsRoot.innerHTML = saoVitalsHtml(vm, state); saoVitalsRoot.style.setProperty('--sao-font', font); paintSaoBars(saoVitalsRoot); }
+    if (saoVitalsRoot) {
+      saoVitalsRoot.innerHTML = saoVitalsHtml(vm, state);
+      saoVitalsRoot.style.setProperty('--sao-font', font);
+      saoVitalsRoot.style.fontSize = `${0.9 * fontScale}em`;
+      paintSaoBars(saoVitalsRoot);
+      saoVitalsWidget?.setSize?.(...saoPieceSize(220, 280));
+    }
     if (saoClockRoot) {
       saoClockRoot.innerHTML = saoClockHtml(vm, saoClockStyle);
       saoClockRoot.style.setProperty('--sao-font', font);
-      saoClockWidget?.setSize?.(...(saoClockStyle === 'digital' ? [196, 68] : [116, 108]));
+      saoClockRoot.style.fontSize = `${0.9 * fontScale}em`;
+      saoClockWidget?.setSize?.(...(saoClockStyle === 'digital' ? saoPieceSize(196, 68) : saoPieceSize(116, 108)));
     }
   }
 
@@ -1096,7 +1114,7 @@ export function setup(ctx) {
   // layout viewport instead, which is what let the panel size itself past the real screen.
   const viewportW = () => Math.floor(window.visualViewport?.width || window.innerWidth);
   const viewportH = () => Math.floor(window.visualViewport?.height || window.innerHeight);
-  const applyFontScale = () => { root.style.fontSize = `${0.9 * fontScale}em`; fit(); };
+  const applyFontScale = () => { root.style.fontSize = `${0.9 * fontScale}em`; renderSaoSatellites(); fit(); };
   let lastSize = '';
   function fit() {
     if (!widget) return;
