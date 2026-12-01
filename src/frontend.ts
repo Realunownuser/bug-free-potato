@@ -197,7 +197,12 @@ export function setup(ctx) {
   let widget = null;
   let tab = null;
   try {
-    widget = ctx.ui.createFloatWidget({ width: layout.minimized ? 44 : layout.w, height: layout.minimized ? 44 : 480, initialPosition: { x: Math.max(8, window.innerWidth - layout.w - 20), y: 50 }, snapToEdge: false, tooltip: 'RPG HUD', chromeless: true });
+    // A saved layout.w from a previous (desktop) session can be wider than today's
+    // viewport, so the very first frame we hand the host has to clamp against it too --
+    // fit() takes over for every render after this one, but this seeds the first.
+    const initVw = Math.max(200, Math.floor(window.visualViewport?.width || window.innerWidth));
+    const initW = layout.minimized ? 44 : Math.max(200, Math.min(layout.w, initVw - 8));
+    widget = ctx.ui.createFloatWidget({ width: initW, height: layout.minimized ? 44 : 480, initialPosition: { x: Math.max(8, initVw - initW - 20), y: 50 }, snapToEdge: false, tooltip: 'RPG HUD', chromeless: true });
   } catch { widget = null; }
   if (!widget) tab = ctx.ui.registerDrawerTab({ id: 'rpg-hud', title: 'RPG HUD', shortName: 'RPG HUD', description: 'View RPG state from this chat', keywords: ['stats', 'party', 'inventory', 'quests'], headerTitle: 'RPG HUD' });
   const removeStyle = ctx.dom.addStyle(PANEL_CSS);
@@ -358,6 +363,8 @@ export function setup(ctx) {
   let saoCustomFont = '';
   let saoClockStyle = 'analog'; // the floating clock widget: this port's analog face, or the original's own plain digital readout
   let saoAnimate = true; // SAO skin: bar-fill tweening
+  const FONT_SCALE_MIN = 0.5, FONT_SCALE_MAX = 2.5;
+  let fontScale = 1.0; // manual text-size multiplier, same mechanism (and range) as the original's uiSettings.fontScale -- the main lever for fitting the whole panel onto a small/mobile screen
   let saoOrb = null; // SAO skin: which orb-rail popout is open (or null)
   let saoStatusSub = 'stats'; // SAO skin: Status popout's internal sub-tab
   let saoGearView = 'settings'; // SAO skin: Settings popout's view (settings/help/log)
@@ -393,7 +400,9 @@ export function setup(ctx) {
       ${normalizeSaoFont(saoFont) === 'custom' ? `<label class="rpg-field"><span>Custom font name</span><input type="text" data-sao-customfont value="${escapeHtml(saoCustomFont)}" placeholder="A Google Fonts family, e.g. Orbitron"></label>` : ''}
       <label class="rpg-field"><span>Clock style</span><select data-sao-clockstyle><option value="analog" ${saoClockStyle === 'digital' ? '' : 'selected'}>Analog face</option><option value="digital" ${saoClockStyle === 'digital' ? 'selected' : ''}>Digital readout</option></select></label>
       <label><input type="checkbox" data-sao-animate ${saoAnimate ? 'checked' : ''}> Animate bar fills</label>` : '';
-    return `<section><h3>HUD preferences</h3><div class="rpg-grid"><label class="rpg-field"><span>Visual style</span><select data-hud-theme>${SKINS.map(([value, label]) => `<option value="${value}" ${normalizeSkin(theme) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label><input type="checkbox" data-compact ${compact ? 'checked' : ''}> Compact layout</label>${bigSlotField}${saoFields}</div><label><input type="checkbox" data-inject ${autoInject ? 'checked' : ''}> Add RPG state to generation prompt</label>${emblemButton}<p class="muted">Preferences are saved to your Lumiverse user storage. State is read from the latest assistant message containing &lt;rpg_state&gt;.</p><div class="rpg-actions"><button type="button" data-export-settings>Export settings</button><button type="button" data-import-settings>Import settings</button><button type="button" data-reset-settings>Reset preferences</button><button type="button" data-reset-layout>Reset panel size &amp; position</button></div><label class="rpg-field"><span>Transfer code</span><textarea data-settings-code rows="3" spellcheck="false" placeholder="Paste an RPGHUD-1 transfer code here"></textarea></label>${blockedBonds.length ? `<details><summary>Ignored historical bonds (${blockedBonds.length})</summary><ul>${blockedBonds.map((name, index) => `<li>${escapeHtml(name)} <button type="button" data-unblock-bond="${index}" ${!state?.chatId ? 'disabled' : ''}>Unblock</button></li>`).join('')}</ul></details>` : ''}</section>`;
+    const scalePct = Math.round(fontScale * 100);
+    const fontScaleField = `<label class="rpg-field"><span>Text size (${scalePct}%)</span><input type="range" min="${FONT_SCALE_MIN * 100}" max="${FONT_SCALE_MAX * 100}" step="5" data-font-scale value="${scalePct}"></label><label class="rpg-field"><span>Text size, exact %</span><input type="number" min="${FONT_SCALE_MIN * 100}" max="${FONT_SCALE_MAX * 100}" step="5" data-font-scale-num value="${scalePct}"></label>`;
+    return `<section><h3>HUD preferences</h3><div class="rpg-grid"><label class="rpg-field"><span>Visual style</span><select data-hud-theme>${SKINS.map(([value, label]) => `<option value="${value}" ${normalizeSkin(theme) === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label><input type="checkbox" data-compact ${compact ? 'checked' : ''}> Compact layout</label>${bigSlotField}${saoFields}${fontScaleField}</div><p class="muted">On a small or mobile screen, lowering the text size is the quickest way to shrink the whole panel back onto your screen.</p><label><input type="checkbox" data-inject ${autoInject ? 'checked' : ''}> Add RPG state to generation prompt</label>${emblemButton}<p class="muted">Preferences are saved to your Lumiverse user storage. State is read from the latest assistant message containing &lt;rpg_state&gt;.</p><div class="rpg-actions"><button type="button" data-export-settings>Export settings</button><button type="button" data-import-settings>Import settings</button><button type="button" data-reset-settings>Reset preferences</button><button type="button" data-reset-layout>Reset panel size &amp; position</button></div><label class="rpg-field"><span>Transfer code</span><textarea data-settings-code rows="3" spellcheck="false" placeholder="Paste an RPGHUD-1 transfer code here"></textarea></label>${blockedBonds.length ? `<details><summary>Ignored historical bonds (${blockedBonds.length})</summary><ul>${blockedBonds.map((name, index) => `<li>${escapeHtml(name)} <button type="button" data-unblock-bond="${index}" ${!state?.chatId ? 'disabled' : ''}>Unblock</button></li>`).join('')}</ul></details>` : ''}</section>`;
   }
 
   const textLines = (value) => (value ?? []).map((item) => typeof item === 'object' ? item.name ?? '' : item).join('\n');
@@ -1082,16 +1091,30 @@ export function setup(ctx) {
     bindPanel();
     fit();
   }
+  // visualViewport reflects the actually-visible area on mobile (excluding the browser's
+  // own chrome, an open keyboard, etc.) -- innerHeight/innerWidth report the larger static
+  // layout viewport instead, which is what let the panel size itself past the real screen.
+  const viewportW = () => Math.floor(window.visualViewport?.width || window.innerWidth);
+  const viewportH = () => Math.floor(window.visualViewport?.height || window.innerHeight);
+  const applyFontScale = () => { root.style.fontSize = `${0.9 * fontScale}em`; fit(); };
   let lastSize = '';
   function fit() {
     if (!widget) return;
+    root.style.fontSize = `${0.9 * fontScale}em`;
     const skin = normalizeSkin(theme);
     const minSize = layout.minimized ? minimizedSize(skin) : null;
+    const vw = Math.max(200, viewportW());
+    // The popout's own width is a hard px value in CSS (SAO_POPOUT_W, not em-based), so
+    // fontScale alone can't shrink it -- clamp it directly against the viewport instead,
+    // and feed the same number back into the CSS via a custom property so the popout
+    // itself (not just the frame we ask the host for) actually renders at that width.
+    const popoutW = Math.max(180, Math.min(SAO_POPOUT_W, vw - SAO_RAIL_W - 8));
+    root.style.setProperty('--sao-popout-w', `${popoutW - 10}px`);
     // The orb rail replaces the resizable tabbed box entirely under SAO, so its
     // width tracks the rail (plus the popout, when one's open) instead of the
     // user's saved layout.w -- there's no drag-resize handle to set that any more.
-    const w = minSize ? minSize.w : skin === 'sao' ? SAO_RAIL_W + (saoOrb ? SAO_POPOUT_W : 0) : layout.w;
-    const h = minSize ? minSize.h : Math.min(Math.ceil(root.scrollHeight) + 4, Math.max(220, window.innerHeight - 16));
+    const w = minSize ? minSize.w : skin === 'sao' ? SAO_RAIL_W + (saoOrb ? popoutW : 0) : Math.max(200, Math.min(layout.w, vw - 8));
+    const h = minSize ? minSize.h : Math.min(Math.ceil(root.scrollHeight) + 4, Math.max(180, viewportH() - 16));
     const key = `${w}x${h}`;
     if (key === lastSize) return;
     // The rail sits flush against the widget's own right edge (row-reverse), and the
@@ -1125,6 +1148,13 @@ export function setup(ctx) {
   }
   const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fit()) : null;
   resizeObserver?.observe(root);
+  // Rotating the device, or a mobile keyboard opening/closing, changes the visible
+  // area without changing root's own content size, so the ResizeObserver above won't
+  // catch it -- re-fit directly off the viewport instead, matching the original.
+  const viewportFitSoon = () => { if (fitSoonHandle) clearTimeout(fitSoonHandle); fitSoonHandle = setTimeout(fit, 80); };
+  let fitSoonHandle = null;
+  window.visualViewport?.addEventListener('resize', viewportFitSoon);
+  window.addEventListener('resize', viewportFitSoon);
   // Only the header and info box drag the panel; everything else keeps normal pointer behaviour.
   function bindPanel() {
     root.querySelectorAll('.hud-body, .hud-tabs, .hud-foot, .hud-notices, .hud-adjust, .hud-resize, section, textarea, .sao-popout-body, .sao-popout h2').forEach((element) => element.addEventListener('pointerdown', (event) => event.stopPropagation()));
@@ -1171,7 +1201,7 @@ export function setup(ctx) {
     root.querySelector('[data-sao-jump="down"]')?.addEventListener('click', () => { const body = root.querySelector('.sao-popout-body'); if (body) body.scrollTop = body.scrollHeight; });
     root.querySelector('[data-reset-layout]')?.addEventListener('click', () => {
       Object.assign(layout, { w: 300, bodyH: 220, minimized: false });
-      saveLayout(); widget?.moveTo(Math.max(8, window.innerWidth - 320), 50); lastSize = ''; render();
+      saveLayout(); widget?.moveTo(Math.max(8, viewportW() - 320), 50); lastSize = ''; render();
       if (normalizeSkin(theme) === 'sao') {
         for (const piece of ['vitals', 'clock']) {
           const pos = saoDefaultPos(piece);
@@ -1468,6 +1498,20 @@ export function setup(ctx) {
       render();
       ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget, saoClockStyle });
     });
+    root.querySelector('[data-font-scale]')?.addEventListener('input', (event) => {
+      fontScale = Math.max(FONT_SCALE_MIN, Math.min(FONT_SCALE_MAX, Number(event.currentTarget.value) / 100));
+      const num = root.querySelector('[data-font-scale-num]'); if (num) num.value = String(Math.round(fontScale * 100));
+      const label = event.currentTarget.closest('label')?.querySelector('span'); if (label) label.textContent = `Text size (${Math.round(fontScale * 100)}%)`;
+      applyFontScale();
+    });
+    root.querySelector('[data-font-scale]')?.addEventListener('change', () => {
+      ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget, fontScale });
+    });
+    root.querySelector('[data-font-scale-num]')?.addEventListener('change', (event) => {
+      fontScale = Math.max(FONT_SCALE_MIN, Math.min(FONT_SCALE_MAX, (Number(event.currentTarget.value) || 100) / 100));
+      render();
+      ctx.sendToBackend({ type: 'set_preferences', theme, compact, showFloatWidget, fontScale });
+    });
     root.querySelector('[data-export-settings]')?.addEventListener('click', () => {
       const code = `RPGHUD-1:${btoa(JSON.stringify({ theme, compact, autoInject, showFloatWidget }))}`;
       const field = root.querySelector('[data-settings-code]');
@@ -1491,10 +1535,11 @@ export function setup(ctx) {
       }
     });
     root.querySelector('[data-reset-settings]')?.addEventListener('click', () => {
-      theme = 'classic'; compact = false; autoInject = false; showFloatWidget = false; sysBigSlot = 'name';
+      theme = 'classic'; compact = false; autoInject = false; showFloatWidget = false; sysBigSlot = 'name'; fontScale = 1.0;
       notice = 'HUD preferences reset to defaults.';
+      applyFontScale();
       render();
-      ctx.sendToBackend({ type: 'set_preferences', theme, compact, autoInject, showFloatWidget, sysBigSlot });
+      ctx.sendToBackend({ type: 'set_preferences', theme, compact, autoInject, showFloatWidget, sysBigSlot, fontScale });
     });
     root.querySelectorAll('[data-unblock-bond]').forEach((button) => button.addEventListener('click', () => {
       const name = blockedBonds[Number(button.dataset.unblockBond)];
@@ -1510,7 +1555,7 @@ export function setup(ctx) {
 
   const unsubBackend = ctx.onBackendMessage((payload) => {
     if (payload?.type === 'state') { state = payload.state ? { ...payload.state, chatId: payload.chatId, messageId: payload.messageId } : null; rawBlock = payload.rawBlock || null; diagnostics = payload.diagnostics || []; listChanges = payload.changes || []; changeKey = payload.changeKey || null; truncatedBlock = Boolean(payload.truncated); scanDebug = payload.found ? null : { ...(payload.scanDebug || {}), chatId: payload.chatId, messageCount: payload.messageCount }; error = payload.found ? '' : 'No RPG state block found in this chat.'; editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; pendingManualChanges = null; savePending = false; weekdayPending = false; restoringDescription = null; confirmAction = null; notice = ''; render(); }
-    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); sysBigSlot = payload.settings?.sysBigSlot === 'clock' ? 'clock' : 'name'; saoBarStyle = normalizeSaoBarStyle(payload.settings?.saoBarStyle); saoFont = normalizeSaoFont(payload.settings?.saoFont); saoCustomFont = typeof payload.settings?.saoCustomFont === 'string' ? payload.settings.saoCustomFont : saoCustomFont; saoAnimate = payload.settings?.saoAnimate !== false; saoClockStyle = payload.settings?.saoClockStyle === 'digital' ? 'digital' : 'analog'; emblemLayersSetting = payload.settings?.emblemLayers && typeof payload.settings.emblemLayers === 'object' ? payload.settings.emblemLayers : emblemLayersSetting; saoPosSetting = payload.settings?.saoPos && typeof payload.settings.saoPos === 'object' ? payload.settings.saoPos : saoPosSetting; if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
+    if (payload?.type === 'settings') { autoInject = Boolean(payload.settings?.autoInject); theme = normalizeSkin(payload.settings?.theme); compact = Boolean(payload.settings?.compact); showFloatWidget = Boolean(payload.settings?.showFloatWidget); sysBigSlot = payload.settings?.sysBigSlot === 'clock' ? 'clock' : 'name'; saoBarStyle = normalizeSaoBarStyle(payload.settings?.saoBarStyle); saoFont = normalizeSaoFont(payload.settings?.saoFont); saoCustomFont = typeof payload.settings?.saoCustomFont === 'string' ? payload.settings.saoCustomFont : saoCustomFont; saoAnimate = payload.settings?.saoAnimate !== false; saoClockStyle = payload.settings?.saoClockStyle === 'digital' ? 'digital' : 'analog'; fontScale = Number.isFinite(Number(payload.settings?.fontScale)) ? Math.max(FONT_SCALE_MIN, Math.min(FONT_SCALE_MAX, Number(payload.settings.fontScale))) : 1.0; emblemLayersSetting = payload.settings?.emblemLayers && typeof payload.settings.emblemLayers === 'object' ? payload.settings.emblemLayers : emblemLayersSetting; saoPosSetting = payload.settings?.saoPos && typeof payload.settings.saoPos === 'object' ? payload.settings.saoPos : saoPosSetting; if (Array.isArray(payload.blockedBonds)) blockedBonds = payload.blockedBonds; render(); }
     if (payload?.type === 'saved') { editing = false; rawEditing = false; rawDraft = ''; editSnapshot = null; savePending = false; notice = 'State saved to the latest assistant message.'; render(); }
     if (payload?.type === 'history_cleanup_available') { pendingCleanup = { chatId: payload.chatId, bonds: payload.bonds || [], timers: payload.timers || [] }; confirmCleanup = false; cleanupPending = false; render(); }
     if (payload?.type === 'history_scrubbed') { pendingCleanup = null; confirmCleanup = false; cleanupPending = false; notice = `Cleaned ${payload.changed || 0} earlier message(s) and swipe(s).`; render(); }

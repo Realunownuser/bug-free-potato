@@ -702,7 +702,7 @@ button.sao-orb:hover { transform:scale(1.07); }
 /* The popout panel: a warm cream plate with dark ink text and a 4-sided
    bevel (its own light/dark border-color split, not hue-tinted) -- the
    original's actual rpg-sao-panel, not a recolored dark-glass stand-in. */
-.sao-popoutwrap { position:relative; flex:0 0 auto; width:270px; margin-right:10px; display:flex; align-items:center; }
+.sao-popoutwrap { position:relative; flex:0 0 auto; width:var(--sao-popout-w, 270px); margin-right:10px; display:flex; align-items:center; }
 .sao-notch { position:absolute; right:-7px; top:50%; transform:translateY(-50%); width:0; height:0;
   border-top:8px solid transparent; border-bottom:8px solid transparent; border-left:8px solid var(--sao-panel);
   filter:drop-shadow(1px 1px 1px rgba(0,0,0,.35)); }

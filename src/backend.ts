@@ -481,6 +481,7 @@ export function setup() {
       if (typeof payload.saoCustomFont === 'string') settings.saoCustomFont = payload.saoCustomFont.replace(/[^A-Za-z0-9 ]/g, '').slice(0, 40);
       if (typeof payload.saoAnimate === 'boolean') settings.saoAnimate = payload.saoAnimate;
       if (['analog', 'digital'].includes(payload.saoClockStyle)) settings.saoClockStyle = payload.saoClockStyle;
+      if (Number.isFinite(Number(payload.fontScale))) settings.fontScale = Math.max(0.5, Math.min(2.5, Number(payload.fontScale)));
       await spindle.userStorage.setJson('settings.json', settings, userId ? { userId } : {});
       spindle.sendToFrontend({ type: 'settings', settings }, userId);
     }
